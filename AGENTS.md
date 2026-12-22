@@ -1,0 +1,35 @@
+# Flow development instructions
+
+## Scope and authority
+
+Flow is an independent, English-first general-purpose programming language, not FlowOS. Read FLOW_SPEC.md and PROJECT_STATE.md at the start of each task. FLOW_SPEC.md is the authoritative v0.1 language standard. Its mandatory profile is distinct from proposed extensions. Resolve substantive contradictions or changes to language semantics with Lucas before implementing them; do not silently change the specification.
+
+## Implementation
+
+- Bootstrap using Rust and its standard library. Keep mandatory external dependencies to a minimum.
+- Preserve source spans from lexing onward. Normalize documented sentence patterns using grammar-aware parsing, never blind word substitution or AI interpretation.
+- Maintain a deterministic parser, semantic checker, typed representation and runtime.
+- Keep the language core independent of optional libraries and host functionality.
+- Prefer readable, modular implementations with checked arithmetic, bounded execution and useful diagnostics.
+- Do not introduce unsupported syntax or execute host file/network/hardware operations in the v0.1 standard profile.
+- No OS, jailbreak, mobile app, device drivers or graphical environment in this repository.
+- Native code generation, a frozen bytecode format and self-hosting are future engineering stages.
+
+## Quality gates
+
+- Tests must cover mandatory positive, negative, and synonym-equivalence cases in FLOW_SPEC.md §15 plus boundary tests.
+- Add regression tests for every bug and new behavior. Check exact stdout, stderr diagnostics, status, source spans, and failure isolation.
+- Run formatting, linting, tests, compilation, and example execution as appropriate.
+- Benchmark meaningful performance changes using reproducible configuration. Never claim performance or implementation status without evidence.
+- Do not mark proposed features as operational before verification.
+
+## Workflow
+
+1. Read FLOW_SPEC.md, AGENTS.md and PROJECT_STATE.md.
+2. Identify a bounded milestone and implement it, without inventing language semantics.
+3. Run relevant tests and fix regressions.
+4. Update PROJECT_STATE.md with scope, verification, limitations, and next steps.
+5. Commit changes with descriptive messages when the environment permits; do not push secrets or make a repository public.
+6. Stop for user review before making incompatible changes to the language standard.
+
+If a necessary tool, environment, or permission is unavailable, state the blocker and exact verification still needed. Do not fabricate test output.

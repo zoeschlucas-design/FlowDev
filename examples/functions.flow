@@ -1,0 +1,11 @@
+Define greet with person as text
+    Say "Hello, " followed by person
+End definition
+
+Define calculate total with price as decimal and quantity as whole number returning decimal
+    Return price multiplied by quantity
+End definition
+
+Run greet with "Lucas"
+Set total to result of calculate total with (19.99, 3)
+Say total

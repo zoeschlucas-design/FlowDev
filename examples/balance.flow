@@ -1,0 +1,8 @@
+Set account balance to 100
+Increase account balance by ten
+
+If account balance is at least 110
+    Say "Your balance is " followed by account balance
+Otherwise
+    Say "Your balance has not reached 110"
+End if
