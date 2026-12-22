@@ -87,3 +87,29 @@ fn benchmark() {
         println!("{:?}", status.lines().find(|s| s.starts_with("VmHWM:")))
     }
 }
+#[test]
+fn resource_failures_are_flow_errors() {
+    for src in [
+        format!("Say {}1{}", "(".repeat(65), ")".repeat(65)),
+        format!("Say {}1", "1 plus ".repeat(140)),
+        format!("{}{}", "If true\n".repeat(65), "End if\n".repeat(65)),
+    ] {
+        assert!(matches!(compile(&src), Err(Error(_, 3008, _))))
+    }
+    for src in [
+"s is \"x\"\nRepeat 21 times\nSet s to s followed by s\nEnd repeat",
+"s is \"x\"\nRepeat 20 times\nSet s to s followed by s\nEnd repeat\nRepeat 65 times\nSet s to s followed by \"\"\nEnd repeat",
+"s is \"x\"\nRepeat 20 times\nSet s to s followed by s\nEnd repeat\nRepeat 5 times\nSay s\nEnd repeat"
+]{
+let typed=compile(src).unwrap();
+assert!(matches!(runtime::run(typed,io::empty(),io::sink(),10000),Err(Error(_,3008,_))))
+}
+}
+#[test]
+fn diagnostic_window_includes_offending_token() {
+    let line = format!("{}bad", " ".repeat(500));
+    let msg = Pos { line: 1, col: 501 }
+        .err(1002, "Invalid")
+        .render("test.flow", &line);
+    assert!(msg.ends_with("bad") && msg.len() < 200);
+}

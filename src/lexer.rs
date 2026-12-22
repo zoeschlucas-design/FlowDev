@@ -8,6 +8,7 @@ pub struct Token {
 }
 pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
     let mut lines = vec![];
+    let mut remaining = 250_000usize;
     for (i, line) in src.lines().enumerate() {
         let mut chars = line.char_indices().peekable();
         let mut col = 1;
@@ -27,6 +28,12 @@ pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
                 return Err(p.err(1001, "Separate words and literals with spaces"));
             }
             adjacent = !"(),.".contains(c);
+            remaining = remaining
+                .checked_sub(1)
+                .ok_or_else(|| p.err(3008, "Source exceeds 250000 tokens"))?;
+            if tokens.len() >= 257 {
+                return Err(p.err(3008, "Too many tokens on one line"));
+            }
             let mut text = None;
             match c {
                 '"' => {

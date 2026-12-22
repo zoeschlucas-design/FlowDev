@@ -33,7 +33,7 @@ The checker collects signatures, resolves types and checks initialization and re
 
 ## Limits
 
-Use `flow run program.flow --budget 2000000` to change the default one million steps. Statements, evaluated expressions and loop iterations each consume a step. Calls are limited to 64 active invocations and the evaluation stack to 256 levels. The parser allows 64 block levels, 64 recursive expression levels and 256 tokens per line. Text values and answers are bounded to 1 MiB each and total output to 4 MiB. Use host process limits for untrusted programs. See [project state](PROJECT_STATE.md) for remaining work.
+Use `flow run program.flow --budget 2000000` to change the default one million steps. Statements, evaluated expressions and loop iterations each consume a step. Calls are limited to 64 active invocations and the evaluation stack to 256 levels. Source is limited to 8 MiB and 250,000 tokens. The parser allows 64 block levels, 64 recursive expression levels and 256 tokens per line. Text values and answers are bounded to 1 MiB each and total output to 4 MiB. Each run can create up to 64 MiB of cumulative text from input and concatenation. Use host process limits for untrusted programs. See [project state](PROJECT_STATE.md) for remaining work.
 
 ## Development
 

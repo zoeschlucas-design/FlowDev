@@ -25,6 +25,7 @@ struct Vm<'a> {
     calls: usize,
     depth: usize,
     output_left: usize,
+    text_left: usize,
 }
 impl Vm<'_> {
     fn tick(&mut self, p: Pos) -> Run<()> {
@@ -35,6 +36,13 @@ impl Vm<'_> {
         if self.depth >= 256 {
             return Err(p.err(3008, "Evaluation stack limit reached").into());
         }
+        Ok(())
+    }
+    fn charge_text(&mut self, p: Pos, len: usize) -> Run<()> {
+        self.text_left = self
+            .text_left
+            .checked_sub(len)
+            .ok_or_else(|| p.err(3008, "Cumulative text allocation exceeds 64 MiB"))?;
         Ok(())
     }
     fn write(&mut self, p: Pos, s: &str) -> Run<()> {
@@ -67,6 +75,7 @@ impl Vm<'_> {
             return Err(p.err(3008, "Input exceeds 1 MiB").into());
         }
         if t == Ty::Text {
+            self.charge_text(p, line.len())?;
             return Ok(Value::Text(line.into()));
         }
         let s = line.trim_matches([' ', '\t']);
@@ -119,6 +128,9 @@ impl Vm<'_> {
             }
         };
         self.depth -= 1;
+        if let (Kind::Apply(Op::Concat, _), Value::Text(s)) = (&e.kind, &v) {
+            self.charge_text(e.p, s.len())?
+        }
         debug_assert_eq!(Some(v.ty()), e.ty);
         Ok(v)
     }
@@ -218,6 +230,7 @@ pub fn run(
         steps,
         calls: 0,
         depth: 0,
+        text_left: 64 * 1048576,
         output_left: 4 * 1048576,
     };
     match vm.block(&program.body, &mut Frame::new()) {

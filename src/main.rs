@@ -8,76 +8,11 @@ mod vocabulary;
 use std::collections::HashMap;
 use std::io::{self, Write};
 use value::*;
-#[derive(Clone, Copy, Debug, Default)]
-struct Pos {
-    line: usize,
-    col: usize,
-}
-#[derive(Debug)]
-struct Error(Pos, u16, String);
-type Res<T> = Result<T, Error>;
-impl Pos {
-    fn err(self, code: u16, msg: impl Into<String>) -> Error {
-        Error(self, code, msg.into())
-    }
-}
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Op {
-    Or,
-    And,
-    Not,
-    Eq,
-    Ne,
-    Gt,
-    Lt,
-    Ge,
-    Le,
-    Concat,
-    Plus,
-    Minus,
-    Times,
-    Divide,
-}
-struct Expr {
-    p: Pos,
-    kind: Kind,
-    ty: Option<Ty>,
-}
-enum Kind {
-    Lit(Value),
-    Read(String),
-    Call(String, Vec<Expr>),
-    Apply(Op, Vec<Expr>),
-}
-impl Expr {
-    fn new(p: Pos, kind: Kind) -> Self {
-        Self { p, kind, ty: None }
-    }
-}
-type Block = Vec<(Pos, Stmt)>;
-enum Stmt {
-    Say(Expr),
-    Set(String, Option<Ty>, Expr),
-    Ask(String, String, Ty),
-    If(Vec<(Option<Expr>, Block)>),
-    Loop(bool, Expr, Block),
-    Run(String, Vec<Expr>),
-    Return(Option<Expr>),
-    Break,
-    Continue,
-    Halt,
-}
-struct Def {
-    p: Pos,
-    params: Vec<(String, Ty)>,
-    result: Option<Ty>,
-    body: Block,
-}
-struct Program {
-    body: Block,
-    defs: HashMap<String, Def>,
-    order: Vec<String>,
-}
+mod ast;
+mod diagnostic;
+use ast::*;
+use diagnostic::*;
+use std::io::Read;
 fn compile(source: &str) -> Res<check::Typed> {
     let lines = lexer::lex(source)?;
     check::analyze(parser::parse(lines)?)
@@ -101,10 +36,22 @@ fn cli() -> Result<(), String> {
         [a, b] if a == "check" || a == "run" => (b, a == "check"),
         _ => return Err("Usage: flow [run|check] FILE [--budget N] or flow --version".into()),
     };
-    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    const MAX_SOURCE: u64 = 8 * 1024 * 1024;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(MAX_SOURCE + 1).read_to_end(&mut bytes))
+        .map_err(|e| format!("{path}: {e}"))?;
+    if bytes.len() as u64 > MAX_SOURCE {
+        return Err(format!("Flow error F3008 — Source exceeds 8 MiB in {path}"));
+    }
     let source = std::str::from_utf8(&bytes).map_err(|e| {
+        let prefix = std::str::from_utf8(&bytes[..e.valid_up_to()])
+            .unwrap()
+            .trim_start_matches('\u{feff}');
+        let line = prefix.bytes().filter(|&c| c == b'\n').count() + 1;
+        let col = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
         format!(
-            "Flow error F1001 — Invalid UTF-8 in {path} at byte {}",
+            "Flow error F1001 — Invalid UTF-8 at byte {}\n{path}:{line}:{col}",
             e.valid_up_to()
         )
     })?;
@@ -117,14 +64,7 @@ fn cli() -> Result<(), String> {
                 runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
             }
         })
-        .map_err(|Error(p, c, m)| {
-            format!(
-                "Flow error F{c} — {m}\n{path}:{}:{}\n  {}",
-                p.line,
-                p.col,
-                source.lines().nth(p.line.saturating_sub(1)).unwrap_or("")
-            )
-        })
+        .map_err(|error| error.render(path, source))
 }
 fn main() {
     if let Err(e) = cli() {

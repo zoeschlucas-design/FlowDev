@@ -526,3 +526,19 @@ fn malformed() {
         case(src, "", "", code)
     }
 }
+#[test]
+fn invalid_utf8_location() {
+    let path = std::env::temp_dir().join(format!("flow-invalid-{}.flow", std::process::id()));
+    let mut bytes = "Say 1\nSay \"🌿".as_bytes().to_vec();
+    bytes.push(255);
+    fs::write(&path, bytes).unwrap();
+    let out = Command::new(FLOW).arg(&path).output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stdout.is_empty());
+    assert!(String::from_utf8(out.stderr).unwrap().ends_with(":2:7\n"));
+    fs::write(&path, vec![b' '; 8 * 1024 * 1024 + 1]).unwrap();
+    let out = Command::new(FLOW).arg(&path).output().unwrap();
+    fs::remove_file(path).unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    assert!(out.stderr.starts_with(b"Flow error F3008"));
+}
