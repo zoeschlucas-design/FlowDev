@@ -38,3 +38,5 @@ npm run package
 The language server is a separate Node process. To use it with another LSP client run `node dist/server.js --stdio` and set FLOW_COMPILER or pass an absolute compiler path as initializationOptions.compiler. The server also supports Node IPC. It reads the compiler's --vocabulary registry and calls --editor with UTF-8 byte length and a source buffer on stdin. The compiler emits tab-separated line, name and error records. This internal protocol may change. Full-document analysis has a five-second process timeout. Syntax highlighting, snippets and vocabulary help remain available without a compiler.
 
 Before Marketplace publication, verify publisher ownership, distribution rights, platform packages and desktop smoke tests. This development package is unsigned and unpublished.
+
+Enable the experimental list profile with the **Flow: Collections** setting. It is off by default and applies to both compiler diagnostics and terminal runs.

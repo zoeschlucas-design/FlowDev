@@ -4,6 +4,8 @@ const path = require("node:path"),
   fs = require("node:fs");
 const { Adapter } = require("./adapter");
 let client;
+const collections = () =>
+  vscode.workspace.getConfiguration("flow").get("collections", false);
 function discover() {
   const custom = vscode.workspace
     .getConfiguration("flow")
@@ -48,9 +50,13 @@ async function launch(file) {
     vscode.TaskScope.Workspace,
     "Run " + path.basename(file),
     "Flow",
-    new vscode.ProcessExecution(compiler, ["run", file], {
-      cwd: path.dirname(file),
-    }),
+    new vscode.ProcessExecution(
+      compiler,
+      [...(collections() ? ["--collections"] : []), "run", file],
+      {
+        cwd: path.dirname(file),
+      },
+    ),
   );
   task.presentationOptions = {
     reveal: vscode.TaskRevealKind.Always,
@@ -95,7 +101,10 @@ async function start() {
         { language: "flow", scheme: "file" },
         { language: "flow", scheme: "untitled" },
       ],
-      initializationOptions: { compiler: discover() },
+      initializationOptions: {
+        compiler: discover(),
+        collections: collections(),
+      },
     },
   );
   await client.start();
@@ -140,7 +149,10 @@ async function activate(context) {
   });
   context.subscriptions.push(
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration("flow.compilerPath"))
+      if (
+        e.affectsConfiguration("flow.compilerPath") ||
+        e.affectsConfiguration("flow.collections")
+      )
         start().catch((e) => vscode.window.showErrorMessage(e.message));
     }),
     vscode.debug.registerDebugAdapterDescriptorFactory("flow", {

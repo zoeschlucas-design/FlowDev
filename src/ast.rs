@@ -22,6 +22,9 @@ pub struct Expr {
     pub ty: Option<Ty>,
 }
 pub enum Kind {
+    List(Ty, Vec<Expr>),
+    Item(Box<Expr>, Box<Expr>),
+    Length(Box<Expr>),
     Lit(Value),
     Read(String),
     Call(String, Vec<Expr>),
@@ -34,6 +37,7 @@ impl Expr {
 }
 pub type Block = Vec<(Pos, Stmt)>;
 pub enum Stmt {
+    Append(String, Expr),
     Say(Expr),
     Set(String, Option<Ty>, Expr),
     Ask(String, String, Ty),

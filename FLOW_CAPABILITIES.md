@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 12 of 50 checkpoints · 24% · ██████░░░░░░░░░░░░░░░░░░░
+**Broad roadmap** · 13 of 50 checkpoints · 26% · ██████▌░░░░░░░░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -14,7 +14,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution | Interactive debugging, full canonical formatting | 3/5 |
 | SDK | Linux install and examples, Windows setup and PATH | macOS install, signed distribution, reproducible clean-machine installation across targets | 2/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite | Cross-target artifact exchange, stable format compatibility | 3/5 |
-| Data and modules | — | Typed collections, custom types, structured errors, namespaces and imports, exports and visibility | 0/5 |
+| Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
 | Packages and libraries | — | Local dependency resolution, locked offline rebuilds, reusable core libraries, capability-controlled host libraries, domain library integration | 0/5 |
 | Native generation | — | Machine lowering, register allocation, linking, standalone application, optimization equivalence | 0/5 |
 | Additional targets | — | Second native ABI, WebAssembly, cross-compilation of Flow programs, embedded target, freestanding target | 0/5 |
@@ -50,9 +50,9 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
 | DAP | Tested | P1 | Launch and exit messages. Stepping, variables, stack and breakpoint support need runtime hooks. |
 | Portable SDK and CI | In development | P0 | Native Ubuntu and Windows jobs passed for the initial SDK. macOS and later revisions require separate checks. |
-| Structured bytecode, validation and disassembly | Tested | P0 | Experimental format 1, Linux. See docs/FLOWB.md. Compatibility is provisional. |
+| Structured bytecode, validation and disassembly | Tested | P0 | Experimental formats 1 and 2, Linux. See docs/FLOWB.md. Compatibility is provisional. |
 | FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |
-| Typed list profile | In development | P1 | Opt-in approval covers list literals, append, one-based item access, length and value semantics. |
+| Typed list profile | Tested | P1 | Linux source and FlowB format 2 tests cover list literals, append, one-based item access, length and value semantics. |
 | User-defined records, enums, maps and custom data structures | Planned | P1 | Type identity, layout, equality, allocation, diagnostics and approved grammar. |
 | Modules, namespaces, imports, exports | Planned | P1 | Visibility, cycle rules, symbol identity and multi-file checking. |
 | Structured error handling | Planned | P1 | Failure values, propagation, cleanup and compatibility with existing runtime errors. |

@@ -6,9 +6,35 @@ pub enum Ty {
     Decimal,
     Text,
     Boolean,
+    List(&'static Ty),
     Nothing,
 }
 impl Ty {
+    pub fn list(self, p: Pos) -> Res<Self> {
+        Ok(Ty::List(match self {
+            Self::Whole => &Self::Whole,
+            Self::Decimal => &Self::Decimal,
+            Self::Text => &Self::Text,
+            Self::Boolean => &Self::Boolean,
+            Self::Nothing => &Self::Nothing,
+            Self::List(_) => return Err(p.err(2001, "Nested lists are not supported")),
+        }))
+    }
+    pub fn element(self, p: Pos) -> Res<Self> {
+        if let Self::List(t) = self {
+            Ok(*t)
+        } else {
+            Err(p.err(2001, "Expected a list"))
+        }
+    }
+    pub fn scalar(self, p: Pos) -> Res<Self> {
+        if matches!(self, Self::List(_)) {
+            Err(p.err(2001, "Select an item or length first"))
+        } else {
+            Ok(self)
+        }
+    }
+
     pub fn numeric(self) -> bool {
         matches!(self, Self::Whole | Self::Decimal)
     }
@@ -18,6 +44,7 @@ pub enum Value {
     Whole(i64),
     Decimal(i64),
     Text(Rc<str>),
+    List(Ty, Rc<Vec<Value>>),
     Boolean(bool),
     Nothing,
 }
@@ -53,6 +80,7 @@ pub fn number(s: &str, p: Pos) -> Res<Value> {
 impl Value {
     pub fn ty(&self) -> Ty {
         match self {
+            List(t, _) => *t,
             Whole(_) => Ty::Whole,
             Decimal(_) => Ty::Decimal,
             Text(_) => Ty::Text,
@@ -62,6 +90,7 @@ impl Value {
     }
     pub fn display(&self) -> String {
         match self {
+            List(..) => unreachable!("checked scalar display"),
             Whole(x) => x.to_string(),
             Boolean(x) => x.to_string(),
             Nothing => "nothing".into(),

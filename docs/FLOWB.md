@@ -24,3 +24,7 @@ Expressions use prefix order. Opcodes 1 and 2 carry signed i64 whole or decimal 
 ## Validation
 
 The loader rejects unsupported versions, truncation, unknown tags, invalid names, invalid UTF-8, illegal branch placement, duplicate definitions and parameters, trailing data and semantic errors with F4001. It rechecks every definition before executing the first instruction. Bounds include 32 MiB per image, 500,000 position records, 256 nested expression edges, 64 block levels, 256 arguments or parameters per list, 1 MiB per text value. Runtime F300x errors retain the original location without a source excerpt. This validation establishes structural validity, not authenticity. A changed literal may be another valid image.
+
+## Collections format 2
+
+Images containing list operations or list types use format byte 02. This explicitly selects the collections instruction set at load time. Format 1 rejects those tags. Types 6–10 correspond to lists of the five scalar types in order. Expression 9 takes a scalar type and counted element expressions, 10 takes index then list expressions, and 11 takes a list expression. Statement 44 stores a destination name then an append value expression. All are checked before execution.

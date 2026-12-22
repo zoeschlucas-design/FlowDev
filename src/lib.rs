@@ -16,11 +16,20 @@ use ast::*;
 use diagnostic::*;
 use std::io::Read;
 fn compile(source: &str) -> Res<check::Typed> {
+    compile_profile(source, false)
+}
+fn compile_profile(source: &str, collections: bool) -> Res<check::Typed> {
     let lines = lexer::lex(source)?;
-    check::analyze(parser::parse(lines)?)
+    check::analyze(parser::parse(lines, collections)?)
 }
 pub fn cli(runtime_only: bool) -> Result<(), String> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
+    let collections = if let Some(i) = args.iter().position(|s| s == "--collections") {
+        args.remove(i);
+        true
+    } else {
+        false
+    };
     if !runtime_only && args.first().is_some_and(|s| s == "--editor") {
         let size = args
             .get(1)
@@ -28,11 +37,23 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .transpose()
             .map_err(|_| "Invalid document length")?
             .unwrap_or(u64::MAX);
-        return editor::inspect(io::stdin().lock().take(size), io::stdout().lock())
-            .map_err(|e| e.to_string());
+        return editor::inspect(
+            collections,
+            io::stdin().lock().take(size),
+            io::stdout().lock(),
+        )
+        .map_err(|e| e.to_string());
     }
     if !runtime_only && args == ["--vocabulary"] {
         print!("{}", include_str!("../vocabulary/fsv.tsv"));
+        if collections {
+            for row in include_str!("../vocabulary/collections.tsv")
+                .lines()
+                .skip(1)
+            {
+                println!("{row}")
+            }
+        }
         return Ok(());
     }
     let mut budget = 1_000_000;
@@ -101,7 +122,12 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         )
     })?;
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let typed = compile(source).map_err(|e| e.render(path, source))?;
+    let typed = (if collections {
+        compile_profile(source, true)
+    } else {
+        compile(source)
+    })
+    .map_err(|e| e.render(path, source))?;
     if build {
         let file = output
             .map(std::path::PathBuf::from)

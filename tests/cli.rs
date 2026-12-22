@@ -610,3 +610,47 @@ fn bytecode_commands_and_corrupt_artifacts() {
     );
     fs::remove_file(path).unwrap()
 }
+
+#[test]
+fn linux_reference_images_execute_and_rebuild_identically() {
+    for (name, src, expected) in [
+        (
+            "functions",
+            "examples/functions.flow",
+            "Hello, Lucas\n59.97\n",
+        ),
+        ("names", "profiles/collections/names.flow", "3\n2\nLee\n"),
+    ] {
+        let hex = fs::read_to_string(format!("tests/images/{name}.hex")).unwrap();
+        let bytes: Vec<u8> = hex
+            .trim()
+            .as_bytes()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+            .collect();
+        let image =
+            std::env::temp_dir().join(format!("flow-portable-{}-{name}.flowb", std::process::id()));
+        fs::write(&image, &bytes).unwrap();
+        let result = Command::new(env!("CARGO_BIN_EXE_flowvm"))
+            .arg(&image)
+            .output()
+            .unwrap();
+        assert!(result.status.success() && result.stderr.is_empty());
+        assert_eq!(result.stdout, expected.as_bytes());
+        fs::remove_file(&image).unwrap();
+        let mut cmd = Command::new(FLOW);
+        if name == "names" {
+            cmd.arg("--collections");
+        }
+        assert!(cmd
+            .args(["build", src, "-o"])
+            .arg(&image)
+            .status()
+            .unwrap()
+            .success());
+        assert_eq!(fs::read(&image).unwrap(), bytes);
+        fs::remove_file(image).unwrap();
+    }
+}

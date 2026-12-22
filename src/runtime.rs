@@ -26,8 +26,16 @@ struct Vm<'a> {
     depth: usize,
     output_left: usize,
     text_left: usize,
+    elements_left: usize,
 }
 impl Vm<'_> {
+    fn charge_items(&mut self, p: Pos, n: usize) -> Run<()> {
+        self.elements_left = self
+            .elements_left
+            .checked_sub(n)
+            .ok_or_else(|| p.err(3008, "List allocation budget exhausted"))?;
+        Ok(())
+    }
     fn tick(&mut self, p: Pos) -> Run<()> {
         self.steps = self
             .steps
@@ -114,6 +122,37 @@ impl Vm<'_> {
         self.tick(e.p)?;
         self.depth += 1;
         let v = match &e.kind {
+            Kind::List(t, items) => {
+                self.charge_items(e.p, items.len())?;
+                let mut vs = Vec::with_capacity(items.len());
+                for item in items {
+                    vs.push(self.eval(item, env)?.widen(*t, item.p)?)
+                }
+                Value::List(e.ty.unwrap(), std::rc::Rc::new(vs))
+            }
+            Kind::Length(list) => {
+                let Value::List(_, vs) = self.eval(list, env)? else {
+                    unreachable!()
+                };
+                Value::Whole(vs.len() as i64)
+            }
+            Kind::Item(index, list) => {
+                let Value::Whole(i) = self.eval(index, env)? else {
+                    unreachable!()
+                };
+                let Value::List(_, vs) = self.eval(list, env)? else {
+                    unreachable!()
+                };
+                let idx = usize::try_from(i).ok().and_then(|x| x.checked_sub(1));
+                idx.and_then(|x| vs.get(x))
+                    .ok_or_else(|| {
+                        e.p.err(
+                            3009,
+                            format!("Item {i} is outside a list of length {}", vs.len()),
+                        )
+                    })?
+                    .clone()
+            }
             Kind::Lit(v) => v.clone(),
             Kind::Read(n) => env[n].clone(),
             Kind::Call(n, args) => self.call(e.p, n, args, env)?,
@@ -144,6 +183,20 @@ impl Vm<'_> {
         for (p, s) in body {
             self.tick(*p)?;
             match s {
+                Stmt::Append(n, e) => {
+                    let value = self.eval(e, env)?;
+                    let Some(Value::List(t, vs)) = env.get_mut(n) else {
+                        unreachable!()
+                    };
+                    let value = value.widen(t.element(*p)?, e.p)?;
+                    let copies = if std::rc::Rc::strong_count(vs) > 1 {
+                        vs.len()
+                    } else {
+                        0
+                    };
+                    self.charge_items(*p, 1 + copies)?;
+                    std::rc::Rc::make_mut(vs).push(value)
+                }
                 Stmt::Say(e) => {
                     let v = self.eval(e, env)?;
                     self.write(*p, &v.display())?
@@ -230,6 +283,7 @@ pub fn run(
         steps,
         calls: 0,
         depth: 0,
+        elements_left: 1_000_000,
         text_left: 64 * 1048576,
         output_left: 4 * 1048576,
     };

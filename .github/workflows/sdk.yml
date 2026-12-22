@@ -53,3 +53,20 @@ jobs:
             target/sdk/*.exe
             editors/vscode/*.vsix
           if-no-files-found: error
+  metadata:
+    needs: sdk
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sync verified milestone description when authorized
+        env:
+          GH_TOKEN: ${{ secrets.FLOW_METADATA_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Repository description unchanged. Missing Administration write permission."
+            exit 0
+          fi
+          gh repo edit "$GITHUB_REPOSITORY" --description "$(cat .github/description.txt)"

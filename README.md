@@ -68,3 +68,7 @@ flowvm demo.flowb
 ```
 
 Build creates a new file and refuses to overwrite an existing path. With no output option it uses the source basename plus .flowb. The experimental [binary instruction format](docs/FLOWB.md) uses a verified structured interpreter shared with source execution.
+
+## Opt-in lists
+
+Run `flow --collections profiles/collections/names.flow` from the repository. The [collections profile](docs/COLLECTIONS.md) includes typed construction, value semantics, append, length and one-based indexing. Existing files use the unchanged 0.1 language by default.

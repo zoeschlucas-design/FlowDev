@@ -1,6 +1,6 @@
 // Read a single unsaved document. Never execute its statements.
 use super::*;
-pub fn inspect(mut input: impl Read, mut out: impl Write) -> io::Result<()> {
+pub fn inspect(collections: bool, mut input: impl Read, mut out: impl Write) -> io::Result<()> {
     let mut text = String::new();
     input
         .by_ref()
@@ -12,8 +12,8 @@ pub fn inspect(mut input: impl Read, mut out: impl Write) -> io::Result<()> {
     let source = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let result = match lexer::lex(source) {
         Ok(lines) => {
-            parser::editor_lines(&lines, &mut out)?;
-            parser::parse(lines).and_then(check::analyze)
+            parser::editor_lines(collections, &lines, &mut out)?;
+            parser::parse(lines, collections).and_then(check::analyze)
         }
         Err(err) => Err(err),
     };

@@ -5,14 +5,16 @@ struct Line<'a> {
     tokens: &'a [Token],
     i: usize,
     end: usize,
+    collections: bool,
     depth: usize,
 }
 impl<'a> Line<'a> {
-    fn new(tokens: &'a [Token]) -> Self {
+    fn new(tokens: &'a [Token], collections: bool) -> Self {
         Self {
             tokens,
             i: 0,
             end: tokens.len() - 1,
+            collections,
             depth: 0,
         }
     }
@@ -63,20 +65,18 @@ impl<'a> Line<'a> {
                 .err(1002, format!("Unexpected '{}'", self.t().raw)))
         }
     }
+    fn reserved(&self) -> bool {
+        registry().reserved.contains(self.key())
+            || (self.collections && matches!(self.key(), "append" | "list" | "length" | "item"))
+    }
     fn name(&mut self) -> Res<String> {
         let start = self.i;
-        while self.key().starts_with(|c: char| c.is_ascii_alphabetic())
-            && !registry().reserved.contains(self.key())
-        {
+        while self.key().starts_with(|c: char| c.is_ascii_alphabetic()) && !self.reserved() {
             self.i += 1
         }
         if start == self.i {
             return Err(self.t().p.err(
-                if registry().reserved.contains(self.key()) {
-                    1004
-                } else {
-                    1002
-                },
+                if self.reserved() { 1004 } else { 1002 },
                 "Expected a name without reserved words",
             ));
         }
@@ -88,6 +88,7 @@ impl<'a> Line<'a> {
     }
     fn ty(&mut self) -> Res<Ty> {
         self.take("a");
+        let list = self.collections && self.take("list of");
         for (word, ty) in [
             ("whole number", Ty::Whole),
             ("decimal", Ty::Decimal),
@@ -96,7 +97,7 @@ impl<'a> Line<'a> {
             ("nothing", Ty::Nothing),
         ] {
             if self.take(word) {
-                return Ok(ty);
+                return if list { ty.list(self.t().p) } else { Ok(ty) };
             }
         }
         Err(self.t().p.err(2001, "Expected a Flow type"))
@@ -118,6 +119,28 @@ impl<'a> Line<'a> {
             let e = self.expr(0)?;
             self.need(")")?;
             return Ok(e);
+        }
+        if self.collections && self.take("list of") {
+            let element = self.ty()?.scalar(p)?;
+            self.need("(")?;
+            let items = if self.take(")") {
+                vec![]
+            } else {
+                let xs = self.args()?;
+                self.need(")")?;
+                xs
+            };
+            return Ok(Expr::new(p, Kind::List(element, items)));
+        }
+        if self.collections && self.take("length of") {
+            let x = Expr::new(self.t().p, Kind::Read(self.name()?));
+            return Ok(Expr::new(p, Kind::Length(Box::new(x))));
+        }
+        if self.collections && self.take("item") {
+            let index = self.expr(0)?;
+            self.need("of")?;
+            let x = Expr::new(self.t().p, Kind::Read(self.name()?));
+            return Ok(Expr::new(p, Kind::Item(Box::new(index), Box::new(x))));
         }
         if self.take("result of") {
             let name = self.name()?;
@@ -148,7 +171,7 @@ impl<'a> Line<'a> {
             number(&t.raw, p)?
         } else {
             let neg = self.take("negative");
-            if registry().reserved.contains(self.key()) {
+            if self.reserved() {
                 for len in (1..=4.min(self.end - self.i)).rev() {
                     let words = self.tokens[self.i..self.i + len]
                         .iter()
@@ -273,6 +296,7 @@ impl<'a> Line<'a> {
     }
 }
 struct Parser {
+    collections: bool,
     lines: Vec<Vec<Token>>,
     i: usize,
     defs: HashMap<String, Def>,
@@ -282,7 +306,7 @@ impl Parser {
     fn block(&mut self, depth: usize) -> Res<Block> {
         let mut body = vec![];
         while let Some(tokens) = self.lines.get(self.i) {
-            let mut l = Line::new(tokens);
+            let mut l = Line::new(tokens, self.collections);
             let p = l.t().p;
             if depth > 64 || tokens.len() > 257 {
                 return Err(p.err(
@@ -290,7 +314,11 @@ impl Parser {
                     "Limit of 64 nested blocks or 256 tokens per line exceeded",
                 ));
             }
-            let (mut phrase, mut op) = l.lookup();
+            let (mut phrase, mut op) = if self.collections && l.key() == "append" {
+                ("append", "append")
+            } else {
+                l.lookup()
+            };
             if matches!(
                 op,
                 "else" | "elseif" | "endif" | "endrepeat" | "endwhile" | "enddef"
@@ -303,6 +331,7 @@ impl Parser {
             if !matches!(
                 op,
                 "say"
+                    | "append"
                     | "set"
                     | "add"
                     | "sub"
@@ -387,7 +416,7 @@ impl Parser {
                         let Some(tokens) = self.lines.get(self.i) else {
                             break;
                         };
-                        let mut marker = Line::new(tokens);
+                        let mut marker = Line::new(tokens, self.collections);
                         let (s, kind) = marker.lookup();
                         if !matches!(kind, "else" | "elseif") {
                             break;
@@ -419,6 +448,11 @@ impl Parser {
                     self.close(if fixed { "end repeat" } else { "end while" }, p)?;
                     body.push((p, Stmt::Loop(fixed, cond, inner)));
                     continue;
+                }
+                "append" => {
+                    let value = l.expr(0)?;
+                    l.need("to")?;
+                    Stmt::Append(l.name()?, value)
                 }
                 "say" => Stmt::Say(l.expr(0)?),
                 "break" => Stmt::Break,
@@ -454,7 +488,7 @@ impl Parser {
     fn close(&mut self, phrase: &str, p: Pos) -> Res<()> {
         let error = |pos: Pos| pos.err(1003, format!("Expected '{phrase}'"));
         let tokens = self.lines.get(self.i).ok_or_else(|| error(p))?;
-        let mut l = Line::new(tokens);
+        let mut l = Line::new(tokens, self.collections);
         if !l.take(phrase) {
             return Err(error(l.t().p));
         }
@@ -463,8 +497,9 @@ impl Parser {
         Ok(())
     }
 }
-pub fn parse(lines: Vec<Vec<Token>>) -> Res<Program> {
+pub fn parse(lines: Vec<Vec<Token>>, collections: bool) -> Res<Program> {
     let mut parser = Parser {
+        collections,
         lines,
         i: 0,
         defs: HashMap::new(),
@@ -480,10 +515,14 @@ pub fn parse(lines: Vec<Vec<Token>>) -> Res<Program> {
 
 // Editor metadata uses the same token boundaries, phrase index and name
 // recognizer as parsing. It remains available during incomplete edits.
-pub fn editor_lines(lines: &[Vec<Token>], out: &mut impl Write) -> io::Result<()> {
+pub fn editor_lines(
+    collections: bool,
+    lines: &[Vec<Token>],
+    out: &mut impl Write,
+) -> io::Result<()> {
     let mut scope = 0;
     for tokens in lines {
-        let mut l = Line::new(tokens);
+        let mut l = Line::new(tokens, collections);
         let line = l.t().p.line;
         let (_, op) = l.lookup();
         if op == "define" {
@@ -495,9 +534,7 @@ pub fn editor_lines(lines: &[Vec<Token>], out: &mut impl Write) -> io::Result<()
             let i = l.i;
             let start = l.t().p.col;
             let word = l.key();
-            if !word.starts_with(|c: char| c.is_ascii_alphabetic())
-                || registry().reserved.contains(word)
-            {
+            if !word.starts_with(|c: char| c.is_ascii_alphabetic()) || l.reserved() {
                 l.i += 1;
                 continue;
             }
@@ -510,7 +547,9 @@ pub fn editor_lines(lines: &[Vec<Token>], out: &mut impl Write) -> io::Result<()
             let prev = if i == 0 { "" } else { &tokens[i - 1].key };
             let (kind, owner) = if op == "define" && first {
                 ("definition", 0)
-            } else if prev == "of" || (op == "run" && first) {
+            } else if (i >= 2 && tokens[i - 2].key == "result" && prev == "of")
+                || (op == "run" && first)
+            {
                 ("call", 0)
             } else {
                 ("variable", scope)

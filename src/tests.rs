@@ -118,7 +118,7 @@ fn diagnostic_window_includes_offending_token() {
 fn editor_check_never_executes_and_keeps_scopes() {
     let mut out = Vec::new();
     let src="Say \"not executed\"\nSet total pay to 1\nDefine greet with total pay as text\nSay total pay\nEnd definition\nRun greet with 1";
-    editor::inspect(src.as_bytes(), &mut out).unwrap();
+    editor::inspect(false, src.as_bytes(), &mut out).unwrap();
     let text = String::from_utf8(out).unwrap();
     assert!(!text.contains("not executed"));
     assert!(text.contains("variable\t0\ttotal pay"));
@@ -134,7 +134,7 @@ fn bytecode_structure_and_verification() {
     for end in 0..image.len() {
         assert!(bytecode::decode(&image[..end], false).is_err())
     }
-    for (idx, b) in [(5, 2), (7, 9), (12, 255), (16, 0), (24, 255), (33, 254)] {
+    for (idx, b) in [(5, 255), (7, 9), (12, 255), (16, 0), (24, 255), (33, 254)] {
         let mut bad = image.clone();
         bad[idx] = b;
         assert!(bytecode::decode(&bad, false).is_err())
@@ -192,4 +192,75 @@ fn bytecode_benchmark() {
         "FlowB median encode {:?}, verify/load {:?}, run {:?}",
         encode[5], decode[5], run[5]
     )
+}
+#[test]
+fn collections_profile() {
+    for (source,stdout) in [
+ (include_str!("../profiles/collections/names.flow"),"3\n2\nLee\n"),
+ ("Set prices as list of decimal to list of decimal ()\nAppend 3 to prices\nAppend 4.5 to prices\nSay item 1 plus 1 of prices","4.5\n"),
+ ("Define extend with xs as list of text returning list of text\nAppend \"b\" to xs\nReturn xs\nEnd definition\nxs is list of text (\"a\")\nys is result of extend with (xs)\nSay length of xs\nSay item 2 of ys","1\nb\n"),
+ ("flags is list of boolean (true,false)\nIf item 1 of flags\nSay item 2 of flags\nEnd if","false\n"),
+ ("xs is list of nothing (nothing)\nSay item 1 of xs","nothing\n")
+ ]{
+ let typed=compile_profile(source,true).unwrap();
+ let image=bytecode::encode(compile_profile(source,true).unwrap());
+ assert_eq!(image[5],2);
+ let (loaded,_)=bytecode::decode(&image,true).unwrap();
+ for t in [typed,loaded]{
+ let mut out=vec![];runtime::run(t,io::empty(),&mut out,1000).unwrap();assert_eq!(out,stdout.as_bytes())
+ }
+ let mut old=image;old[5]=1;assert!(bytecode::decode(&old,false).is_err())
+ }
+    assert!(compile("Set item to 3\nSet list to item\nSay list").is_ok());
+    assert!(compile(include_str!("../profiles/collections/names.flow")).is_err())
+}
+#[test]
+fn collection_errors() {
+    for source in [
+        "xs is list of text (1)",
+        "xs is list of boolean ()\nAppend 1 to xs",
+        "xs is list of text ()\nSay item 1.0 of xs",
+        "xs is 1\nSay length of xs",
+        "xs is list of text ()\nSay xs",
+        "xs is list of text ()\nSay xs followed by 1",
+        "xs is list of text ()\nSay xs is xs",
+        "Ask \"?\" and save the answer as xs as list of text",
+    ] {
+        assert!(
+            matches!(compile_profile(source, true), Err(Error(_, 2001, _))),
+            "{source}"
+        )
+    }
+    for n in ["0", "1", "-9223372036854775808", "9223372036854775807"] {
+        let src = format!("xs is list of text ()\nSay item {n} of xs");
+        let typed = compile_profile(&src, true).unwrap();
+        assert!(matches!(
+            runtime::run(typed, io::empty(), io::sink(), 100),
+            Err(Error(_, 3009, _))
+        ))
+    }
+    let typed = compile_profile(
+        "xs is list of decimal ()\nAppend 9223372036854775807 to xs",
+        true,
+    )
+    .unwrap();
+    assert!(matches!(
+        runtime::run(typed, io::empty(), io::sink(), 100),
+        Err(Error(_, 3001, _))
+    ));
+}
+#[test]
+#[ignore = "manual release benchmark"]
+fn list_benchmark() {
+    let mut samples = Vec::new();
+    for _ in 0..11 {
+        let p=compile_profile("xs is list of whole number ()\nRepeat 100000 times\nAppend 1 to xs\nEnd repeat\nSay length of xs",true).unwrap();
+        let start = std::time::Instant::now();
+        let mut out = vec![];
+        runtime::run(p, io::empty(), &mut out, 1000000).unwrap();
+        samples.push(start.elapsed());
+        assert_eq!(out, b"100000\n")
+    }
+    samples.sort();
+    println!("100000 list appends median {:?}", samples[5]);
 }

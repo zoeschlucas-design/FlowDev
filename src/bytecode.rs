@@ -3,6 +3,7 @@
 use super::*;
 use std::fmt::Write as _;
 const MAGIC: &[u8] = b"FLOWB\x01\x00\x01";
+const LIST_MAGIC: &[u8] = b"FLOWB\x02\x00\x01";
 const TYPES: [Ty; 5] = [Ty::Whole, Ty::Decimal, Ty::Text, Ty::Boolean, Ty::Nothing];
 const OPS: [Op; 14] = [
     Op::Or,
@@ -37,7 +38,15 @@ impl Writer {
         self.count(p.line);
         self.count(p.col)
     }
+    fn collections(&mut self) {
+        self.0[5] = 2
+    }
     fn ty(&mut self, t: Option<Ty>) {
+        if let Some(Ty::List(t)) = t {
+            self.collections();
+            self.byte(6 + TYPES.iter().position(|v| v == t).unwrap() as u8);
+            return;
+        }
         self.byte(t.map_or(0, |x| 1 + TYPES.iter().position(|v| *v == x).unwrap() as u8))
     }
     fn args(&mut self, args: &[Expr]) {
@@ -49,7 +58,25 @@ impl Writer {
     fn expr(&mut self, e: &Expr) {
         self.pos(e.p);
         match &e.kind {
+            Kind::List(t, items) => {
+                self.collections();
+                self.byte(9);
+                self.ty(Some(*t));
+                self.args(items)
+            }
+            Kind::Item(i, list) => {
+                self.collections();
+                self.byte(10);
+                self.expr(i);
+                self.expr(list)
+            }
+            Kind::Length(list) => {
+                self.collections();
+                self.byte(11);
+                self.expr(list)
+            }
             Kind::Lit(v) => match v {
+                Value::List(..) => unreachable!("lists are built by instructions"),
                 Value::Whole(x) | Value::Decimal(x) => {
                     self.byte(if matches!(v, Value::Whole(_)) { 1 } else { 2 });
                     self.0.extend(x.to_le_bytes())
@@ -83,6 +110,12 @@ impl Writer {
         for (p, s) in body {
             self.pos(*p);
             match s {
+                Stmt::Append(n, e) => {
+                    self.collections();
+                    self.byte(44);
+                    self.text(n);
+                    self.expr(e)
+                }
                 Stmt::Say(e) => {
                     self.byte(32);
                     self.expr(e)
@@ -157,6 +190,7 @@ struct Reader<'a> {
     data: &'a [u8],
     offset: usize,
     nodes: usize,
+    collections: bool,
     listing: Option<String>,
 }
 impl Reader<'_> {
@@ -197,6 +231,7 @@ impl Reader<'_> {
     fn ty(&mut self) -> Valid<Option<Ty>> {
         match self.byte()? {
             0 => Ok(None),
+            v @ 6..=10 if self.collections => Ok(Some(Ty::List(&TYPES[(v - 6) as usize]))),
             v => Ok(Some(*TYPES.get(v as usize - 1).ok_or("Invalid type")?)),
         }
     }
@@ -262,6 +297,25 @@ impl Reader<'_> {
                     self.log(at, p, format_args!("CALL {name}"));
                     Kind::Call(name, self.args(depth + 1)?)
                 }
+            }
+            9 if self.collections => {
+                let t = self
+                    .required()?
+                    .scalar(p)
+                    .map_err(|_| "Invalid element type")?;
+                self.log(at, p, format_args!("LIST {t:?}"));
+                Kind::List(t, self.args(depth + 1)?)
+            }
+            10 if self.collections => {
+                self.log(at, p, "ITEM");
+                Kind::Item(
+                    Box::new(self.expr(depth + 1)?),
+                    Box::new(self.expr(depth + 1)?),
+                )
+            }
+            11 if self.collections => {
+                self.log(at, p, "LENGTH");
+                Kind::Length(Box::new(self.expr(depth + 1)?))
             }
             16..=29 => {
                 let op = OPS[(op - 16) as usize];
@@ -345,6 +399,11 @@ impl Reader<'_> {
                     self.log(at, p, "CONTINUE");
                     Stmt::Continue
                 }
+                44 if self.collections => {
+                    let n = self.name()?;
+                    self.log(at, p, format_args!("APPEND {n}"));
+                    Stmt::Append(n, self.expr(0)?)
+                }
                 43 => {
                     self.log(at, p, "HALT");
                     Stmt::Halt
@@ -357,13 +416,15 @@ impl Reader<'_> {
     }
 }
 pub fn decode(data: &[u8], list: bool) -> Valid<(check::Typed, Option<String>)> {
-    if data.len() > MAX || !data.starts_with(MAGIC) {
+    let collections = data.starts_with(LIST_MAGIC);
+    if data.len() > MAX || (!collections && !data.starts_with(MAGIC)) {
         return Err("Unsupported Flow bytecode header, version or size");
     }
     let mut r = Reader {
         data: &data[MAGIC.len()..],
         offset: MAGIC.len(),
         nodes: 0,
+        collections,
         listing: list.then(String::new),
     };
     let mut defs = HashMap::new();

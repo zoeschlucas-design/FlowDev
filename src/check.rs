@@ -53,6 +53,20 @@ impl Scope<'_> {
     fn expr(&self, e: &mut Expr, ready: &Ready) -> Res<Ty> {
         let p = e.p;
         let ty = match &mut e.kind {
+            Kind::List(element, values) => {
+                for e in values {
+                    compatible(e.p, self.expr(e, ready)?, *element)?
+                }
+                element.list(p)?
+            }
+            Kind::Item(index, list) => {
+                compatible(index.p, self.expr(index, ready)?, Ty::Whole)?;
+                self.expr(list, ready)?.element(p)?
+            }
+            Kind::Length(list) => {
+                self.expr(list, ready)?.element(p)?;
+                Ty::Whole
+            }
             Kind::Lit(v) => v.ty(),
             Kind::Read(n) => {
                 if !ready.contains(n) {
@@ -72,6 +86,8 @@ impl Scope<'_> {
                 } else {
                     a
                 };
+                a.scalar(p)?;
+                b.scalar(p)?;
                 match op{
 Not|Or|And=>{compatible(p,a,Ty::Boolean)?;compatible(p,b,Ty::Boolean)?;Ty::Boolean},
 Concat=>Ty::Text,
@@ -103,8 +119,15 @@ _=>Ty::Whole
         let mut falls = true;
         for (p, stmt) in body {
             match stmt {
+                Stmt::Append(n, e) => {
+                    if !ready.contains(n) {
+                        return Err(p.err(2002, format!("Initialize '{n}' before appending")));
+                    }
+                    let element = self.vars[n].element(*p)?;
+                    compatible(e.p, self.expr(e, ready)?, element)?;
+                }
                 Stmt::Say(e) => {
-                    self.expr(e, ready)?;
+                    self.expr(e, ready)?.scalar(e.p)?;
                 }
                 Stmt::Run(n, args) => {
                     self.call(*p, n, args, ready, false)?;
@@ -114,7 +137,7 @@ _=>Ty::Whole
                     *t = Some(self.bind(*p, n, *t, actual, ready)?);
                 }
                 Stmt::Ask(_, n, t) => {
-                    if *t == Ty::Nothing {
+                    if t.scalar(*p)? == Ty::Nothing {
                         return Err(p.err(2001, "Cannot read Nothing"));
                     }
                     self.bind(*p, n, Some(*t), *t, ready)?;

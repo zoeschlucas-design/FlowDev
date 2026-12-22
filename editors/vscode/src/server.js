@@ -14,10 +14,12 @@ const connection = createConnection();
 const documents = new TextDocuments(TextDocument);
 const cache = new Map(),
   timers = new Map();
+let collections = false;
 let compiler,
   phrases = [];
 function invoke(args, input = "") {
   if (!compiler) return null;
+  if (collections) args = ["--collections", ...args];
   const result = spawnSync(compiler, args, {
     input,
     encoding: "utf8",
@@ -28,6 +30,7 @@ function invoke(args, input = "") {
   return result.status === 0 ? result.stdout : null;
 }
 connection.onInitialize((params) => {
+  collections = !!params.initializationOptions?.collections;
   compiler =
     params.initializationOptions?.compiler ??
     process.env.FLOW_COMPILER ??

@@ -109,6 +109,12 @@
           "scope": "machine",
           "default": "",
           "description": "Absolute path to the Flow compiler. Leave blank for the bundled compiler or PATH."
+        },
+        "flow.collections": {
+          "type": "boolean",
+          "default": false,
+          "scope": "window",
+          "description": "Opt into the experimental collections profile for execution and language analysis."
         }
       }
     },
