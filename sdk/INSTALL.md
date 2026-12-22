@@ -8,3 +8,5 @@ Extract the ZIP and run `bin/flow examples/hello.flow` or `bin/flowvm examples/f
 - Keep your own projects outside the SDK directory. SDK updates can replace examples. Run only trusted code. Use the host's process limits for untrusted input.
 
 Try `bin/flow build examples/functions.flow -o demo.flowb`, then `bin/flowvm demo.flowb`. See FLOWB.md for the development format. Build refuses to overwrite an existing image.
+
+See PACKAGES.md for local offline resolution with bin/flowpkg and COLLECTIONS.md for the opt-in list profile.

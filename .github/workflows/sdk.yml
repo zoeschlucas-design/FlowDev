@@ -23,6 +23,7 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --release --locked
       - run: cargo build --release --locked
+      - run: python sdk/benchmark-packages.py
       - run: cargo test --release --lib benchmark -- --ignored --nocapture --test-threads=1
       - working-directory: editors/vscode
         run: |

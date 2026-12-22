@@ -72,3 +72,7 @@ Build creates a new file and refuses to overwrite an existing path. With no outp
 ## Opt-in lists
 
 Run `flow --collections profiles/collections/names.flow` from the repository. The [collections profile](docs/COLLECTIONS.md) includes typed construction, value semantics, append, length and one-based indexing. Existing files use the unchanged 0.1 language by default.
+
+## Offline packages
+
+[FlowPkg](docs/PACKAGES.md) resolves local package versions, records exact source snapshots and installs a locked graph into a fresh flow-vendor directory. This preview handles single-file packages. The compiler does not import them automatically.

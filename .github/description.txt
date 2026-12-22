@@ -1,1 +1,1 @@
-Flow v0.1-dev | English-first compiler, offline VS Code tools, SDK, experimental FlowVM and opt-in typed lists.
+Flow v0.1-dev | English-first compiler, offline VS Code tools, SDK, portable FlowVM, typed lists and local FlowPkg preview.

@@ -22,11 +22,11 @@ stage = out / target / "Flow"
 if stage.exists():
     shutil.rmtree(stage)
 (stage / "bin").mkdir(parents=True)
-for name in ["flow", "flowvm"]:
+for name in ["flow", "flowvm", "flowpkg"]:
     dest = stage / "bin" / (name + suffix)
     shutil.copy2(release / dest.name, dest)
     dest.chmod(0o755)
-for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
+for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "docs/PACKAGES.md", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
     shutil.copy2(root / name, stage)
 shutil.copytree(root / "examples", stage / "examples")
 editor = root / "editors/vscode"
@@ -56,6 +56,8 @@ with ZipFile(bundle) as archive:
 if args.verify:
     for exe in (stage / "bin").iterdir():
         subprocess.run([exe, "--version"], check=True)
+        if exe.stem == "flowpkg":
+            continue
         for src in sorted((stage / "examples").glob("*.flow")):
             actual = subprocess.run([exe, src], capture_output=True, check=True, timeout=10)
             expected = (root / "tests/fixtures" / (src.stem+".stdout")).read_bytes()

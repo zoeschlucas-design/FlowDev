@@ -6,7 +6,7 @@ mkdir -p "$dest"
 if [ "$src" != "$dest" ]; then
     cp -R "$src/." "$dest/"
 fi
-chmod +x "$dest/bin/flow" "$dest/bin/flowvm"
+chmod +x "$dest/bin/flow" "$dest/bin/flowvm" "$dest/bin/flowpkg"
 case "${SHELL:-}" in
   */zsh) profile="$HOME/.zshrc";;
   */bash) profile="$HOME/.bashrc";;
