@@ -1,8 +1,12 @@
 # Flow
 
+**One language. Unlimited possibilities.**
+
 **One meaning. Many expressions. Predictable results.**
 
 Flow is an independently specified programming language designed to read like structured English.
+
+See [the founding vision](FLOW_VISION.md), [capability matrix and progress](FLOW_CAPABILITIES.md) and [verified project history](PROJECT_STATE.md). The long-term roadmap extends beyond v1.0.
 
 ```flow
 Say "Welcome to Flow!"
@@ -52,7 +56,7 @@ See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project inst
 
 ## SDK development builds
 
-The compiler and FlowVM share the Rust library in src/lib.rs. See [installation](sdk/INSTALL.md). For a native build run `cargo build --release --locked`, build and package the VSIX as described above, then run `python sdk/package.py --verify`. The SDK workflow builds CI artifacts without publishing releases. Native Windows and macOS validation is pending. [Project state](PROJECT_STATE.md) tracks verified milestones.
+The compiler and FlowVM share the Rust library in src/lib.rs. See [installation](sdk/INSTALL.md). For a native build run `cargo build --release --locked`, build and package the VSIX as described above, then run `python sdk/package.py --verify`. The SDK workflow builds CI artifacts without publishing releases. Initial Windows and Ubuntu CI passed. See project state for revision-specific results. [Project state](PROJECT_STATE.md) tracks verified milestones.
 
 ## Portable bytecode preview
 

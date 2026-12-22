@@ -37,3 +37,9 @@ If a necessary tool, environment, or permission is unavailable, state the blocke
 ## Rust bootstrap verification
 
 Run the commands in README.md from the repository root. Keep the TSV registry and parser aligned and preserve independent golden fixtures. Record benchmark conditions and separate compiler timing from interpreter timing. Keep language changes subject to the approval rule above.
+
+## Permanent design requirements
+
+Read FLOW_VISION.md, FLOW_CAPABILITIES.md and the relevant architecture documents alongside FLOW_SPEC.md and PROJECT_STATE.md before editing. Universal programmability, offline independence, extensibility, safe defaults and architectural flexibility are founding objectives. Keep portable semantics separate from target and host policy. Preserve the Rust bootstrap until a repeatable self-hosted compiler passes the same tests. Avoid coupling ordinary compilation to external services or a single application domain.
+
+Keep the capability matrix and its evidence current at every milestone. Recount demonstrated outcomes, distinguish host binaries from native Flow backends and label untested platforms. Long-term objectives alone must not delay a qualified release. Preserve existing language semantics unless Lucas approves a change. Record repository-description permission failures. Never mark v1.0 complete without agreed verification, and never publish without explicit approval.

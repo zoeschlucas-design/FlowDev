@@ -1,0 +1,129 @@
+# Flow capability matrix
+
+This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STATE.md](PROJECT_STATE.md) for test evidence and build limitations. A platform claim applies only to the identified build. No row implies a published release.
+
+## Measuring progress
+
+**Broad roadmap** · 12 of 50 checkpoints · 24% · ██████░░░░░░░░░░░░░░░░░░░
+
+Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
+
+| Area | Demonstrated | Still to prove | Points |
+|---|---|---|---|
+| Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F30 | Full language audit and release gates | 4/5 |
+| Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution | Interactive debugging, full canonical formatting | 3/5 |
+| SDK | Linux install and examples, Windows setup and PATH | macOS install, signed distribution, reproducible clean-machine installation across targets | 2/5 |
+| Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite | Cross-target artifact exchange, stable format compatibility | 3/5 |
+| Data and modules | — | Typed collections, custom types, structured errors, namespaces and imports, exports and visibility | 0/5 |
+| Packages and libraries | — | Local dependency resolution, locked offline rebuilds, reusable core libraries, capability-controlled host libraries, domain library integration | 0/5 |
+| Native generation | — | Machine lowering, register allocation, linking, standalone application, optimization equivalence | 0/5 |
+| Additional targets | — | Second native ABI, WebAssembly, cross-compilation of Flow programs, embedded target, freestanding target | 0/5 |
+| Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
+| Self-hosting | — | Flow-written tool, Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 0/5 |
+
+## Status conventions
+
+| State | Evidence needed |
+|---|---|
+| Planned | Objective and dependencies identified |
+| Specification drafted | Written behavior or interface ready for review |
+| In development | Active implementation with known gaps |
+| Implemented | Code path exists, verification pending |
+| Tested | Targeted automated checks pass in a named environment |
+| Verified | End-to-end acceptance checks pass for the stated scope |
+| Stable | Published compatibility policy, reviewed release gates and sustained regression coverage |
+
+P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds production backends and reusable services. P3 describes longer-term specialization. Unless a row specifies a platform, planned work has no validated target. Compiler host support is distinct from generating native programs for that host.
+
+## Implementation and tooling
+
+| Capability | State | Priority | Evidence, dependencies and limits |
+|---|---|---|---|
+| English syntax, FSV normalization and multiword names | Verified | P0 | Rust frontend on Linux, CLI and vocabulary tests. Version 0.1 grammar only. |
+| Whole, exact decimal, text, Boolean, Nothing | Verified | P0 | Numeric boundaries, input and type errors. Six decimal places. |
+| Procedural programming, functions and isolated locals | Verified | P0 | Recursion, branches and definite assignment. No closures. |
+| Managed values, safety and resource limits | Tested | P0 | Checked operations, reference-counted text, bounded evaluation. Aggregate heap and cancellation still open. |
+| CLI and diagnostics | Verified | P0 | Linux examples and negative cases. One error at a time. |
+| VS Code highlighting, snippets, indentation, folding | Tested | P0 | TextMate and configuration in editors/vscode. Desktop smoke test on Linux. |
+| Compiler-backed LSP | Verified | P0 | stdio and IPC tests, hover, completion, definition, references, rename, diagnostics. Single document. |
+| Formatting | Tested | P1 | Indentation only. Canonical vocabulary formatting remains planned. |
+| Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
+| DAP | Tested | P1 | Launch and exit messages. Stepping, variables, stack and breakpoint support need runtime hooks. |
+| Portable SDK and CI | In development | P0 | Native Ubuntu and Windows jobs passed for the initial SDK. macOS and later revisions require separate checks. |
+| Structured bytecode, validation and disassembly | Tested | P0 | Experimental format 1, Linux. See docs/FLOWB.md. Compatibility is provisional. |
+| FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |
+| Typed list profile | In development | P1 | Opt-in approval covers list literals, append, one-based item access, length and value semantics. |
+| User-defined records, enums, maps and custom data structures | Planned | P1 | Type identity, layout, equality, allocation, diagnostics and approved grammar. |
+| Modules, namespaces, imports, exports | Planned | P1 | Visibility, cycle rules, symbol identity and multi-file checking. |
+| Structured error handling | Planned | P1 | Failure values, propagation, cleanup and compatibility with existing runtime errors. |
+| Offline packages and dependency resolution | Planned | P1 | Version constraints, local sources, integrity and lockfile replay. No registry required for local use. |
+| Foreign functions and data exchange | Planned | P2 | ABI, ownership, encoding, schemas and explicit host permissions. |
+| Native compilation | Planned | P2 | Windows x64 first. Lowering, instruction selection, allocation, relocations and linking. Rust host binaries do not count. |
+| Self-hosted tools, compiler and runtime | Planned | P2 | Collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |
+
+## Paradigms and systems
+
+| Capability | State | Priority | Prerequisites and acceptance focus |
+|---|---|---|---|
+| Object-oriented and generic programming | Planned | P1 | User types, methods, interfaces, constraints and unambiguous dispatch |
+| Functional programming | Planned | P2 | First-class functions, captured lifetimes, immutable data and effects |
+| Declarative, reactive and event-driven systems | Planned | P2 | Dependencies, cycle detection, event delivery, cancellation and ordering |
+| Async and concurrent execution | Planned | P2 | Tasks, ownership, cancellation and scheduler semantics |
+| Parallel and distributed execution | Planned | P3 | Memory model, data movement, failure and recovery across machines |
+| Reflection, compile-time computation and metaprogramming | Planned | P2 | Typed metadata, deterministic expansion and bounded compile-time effects |
+| Operator overloads and vocabulary extensions | Planned | P2 | Scoped resolution, explicit opt-in, conflicts and backward compatibility |
+| Pointers, manual memory, allocation and fixed-width types | Planned | P2 | Unsafe boundaries, alignment, lifetime and layout validation |
+| Atomics, SIMD, intrinsics and inline assembly | Planned | P3 | Target feature checks, memory ordering, calling conventions and clobbers |
+| Optimization profiles | Planned | P2 | Speed, size, low memory, fast builds, debugging, real-time, embedded and kernel benchmarks |
+| Security and permissions | In development | P0 | Current profile restricts programs to streams. Capability objects, revocation and host policies remain planned. |
+
+## Platforms and hardware
+
+| Target | State | Priority | Scope or missing prerequisite |
+|---|---|---|---|
+| Linux x86-64 | Verified | P0 | Local bootstrap compiler, VM, CLI, editor and SDK examples |
+| Windows x64 | Tested | P0 | Initial SDK native CI including installer. Desktop extension test pending. |
+| macOS x86-64 and ARM64 | Implemented | P0 | Cross-linked development binaries. Per-architecture execution and signing pending. |
+| Servers and cloud hosts | Planned | P2 | Validate headless deployments, observability and isolation |
+| Android and iOS | Planned | P3 | Mobile ABI, lifecycle, sandbox and signing |
+| Browsers and WebAssembly | Planned | P2 | Wasm backend, host imports and browser integration |
+| x86, ARM, ARM64 and RISC-V native Flow targets | Planned | P2 | ABI-specific lowering, hardware or emulator tests |
+| Microcontrollers, embedded and bare metal | Planned | P3 | Freestanding startup, no-heap profile, interrupts and linker scripts |
+| GPU, NPU, FPGA and specialized accelerators | Planned | P3 | Restricted kernels, memory transfer, device-specific verification |
+| Future OS targets including FlowOS | Planned | P3 | Requires a target contract. OS development is out of scope. |
+
+## Modular standard library map
+
+All names here designate intended packages. Existing primitives stay in the compiler until a stable interface permits reuse. A library row never claims an importable module merely because a related primitive exists. Prefer implementations in Flow and narrow native bindings for platform operations.
+
+| Library | State | Priority | Intended responsibilities and dependencies |
+|---|---|---|---|
+| FlowCore | Planned | P1 | Reuse existing value types and control semantics. Requires module exports. |
+| FlowMath | Planned | P1 | Checked arithmetic already exists. Add approved rounding, statistics and numerical functions. |
+| FlowText | Planned | P1 | Extend immutable text and display with Unicode-aware operations and parsing. |
+| FlowData | Planned | P1 | Reuse typed lists, add records, collections, schemas and serialization. |
+| FlowIO | Planned | P1 | Reuse text streams. Add bounded bytes and permission-scoped files and storage. |
+| FlowTime | Planned | P1 | Host clocks, time zones and deterministic test clocks for scheduling. |
+| FlowNet | Planned | P2 | Capability-limited transports and protocol interfaces over bytes. |
+| FlowWeb | Planned | P2 | HTTP clients, servers and web applications using FlowNet and FlowText. |
+| FlowCloud | Planned | P3 | Optional service adapters over FlowWeb and FlowSecurity. |
+| FlowDatabase | Planned | P2 | Queries, storage engines and transactions using FlowData and FlowIO. |
+| FlowUI | Planned | P2 | Accessible event-driven desktop and mobile interfaces with platform adapters. |
+| FlowGraphics | Planned | P2 | Rendering, images and device resources over FlowCompute and platform surfaces. |
+| FlowGame | Planned | P3 | Interactive loops using FlowTime, FlowGraphics, FlowAudio and FlowPhysics. |
+| FlowPhysics | Planned | P3 | Reproducible simulation and collision primitives over FlowMath. |
+| FlowAudio | Planned | P3 | Bounded buffers, device timing and sample processing. |
+| FlowMedia | Planned | P3 | Editing and codecs sharing audio, graphics and storage primitives. |
+| FlowAI | Planned | P3 | Optional applications using tensors and FlowCompute. No compiler or runtime dependency. |
+| FlowCompute | Planned | P2 | Parallel scheduling, vector kernels and accelerators with CPU fallback. |
+| FlowScience | Planned | P3 | Scientific modeling, units and simulations built on math and compute. |
+| FlowSecurity | Planned | P2 | Established, audited security providers and safe credential interfaces. |
+| FlowSystem | Planned | P2 | Explicit process and OS capabilities with per-host implementations. |
+| FlowBare | Planned | P3 | Startup, memory layout and freestanding kernel primitives. |
+| FlowHardware | Planned | P3 | Typed device access, interrupts and host or firmware authorization. |
+| FlowRobotics | Planned | P3 | Sensors, industrial control and bounded timing using hardware primitives. |
+| FlowEmbedded | Planned | P3 | Device profiles, static storage and predictable allocation. |
+| FlowVirtual | Planned | P3 | Emulation, virtualization and hypervisor interfaces under platform policy. |
+| FlowDistributed | Planned | P3 | Messaging, recovery and state coordination over FlowNet and FlowData. |
+| FlowCompiler | Planned | P1 | Expose existing compiler services to future Flow-written tools. |
+| FlowTest | Planned | P1 | Reuse golden fixtures and differential tests for a Flow-native test runner. |
