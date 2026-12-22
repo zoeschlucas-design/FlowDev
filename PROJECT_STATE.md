@@ -1,40 +1,26 @@
-# Flow project state
+# Flow 0.1.0-dev
 
-## Current status
+## Verified milestone
 
-- Language design: Flow Language Specification v0.1, initial design baseline.
-- Implementation: not yet started; this is a repository bootstrap kit.
-- Compiler version: none.
-- Bootstrap implementation: Rust (proposed in specification).
-- Runtime target: independent interpreter/typed IR first.
-- Build and test status: no compiler exists; no language conformance tests have been run.
-- GitHub repository: zoeschlucas-design/Flow (public visibility approved by Lucas).
-- Repository is for Flow, the programming language only.
+The Rust bootstrap compiler and typed-tree interpreter run the four checked-in examples. The CLI supports run, check, --version and direct filenames. This is a development build. Full v0.1 conformance and a public release remain pending.
 
-## Milestones
+## Changes and decisions
 
-- [x] Define and preserve the official language specification.
-- [x] Establish persistent development instructions and state tracking.
-- [x] Seed example source files and golden output fixtures.
-- [ ] Initialize Cargo project and CLI.
-- [ ] Represent standard vocabulary and tokenize source with spans.
-- [ ] Parse the canonical AST and validate equivalent phrases.
-- [ ] Implement semantic checks and typed IR.
-- [ ] Execute text output, variables, numbers, and expressions.
-- [ ] Execute control flow, input, and typed functions.
-- [ ] Implement diagnostics and resource bounds.
-- [ ] Pass all mandatory conformance and boundary tests.
-- [ ] Build and verify the first usable release.
-- [ ] Propose portable bytecode and later extension profiles.
+- Cargo.toml and Cargo.lock define a standard-library-only executable with overflow checks enabled in release builds.
+- src/main.rs defines the CLI, diagnostics and shared tree. src/lexer.rs preserves token positions and spelling. src/vocabulary.rs indexes vocabulary/fsv.tsv and generates written numbers from zero through 999. src/parser.rs normalizes synonyms, precedence, blocks and definitions.
+- src/check.rs resolves function signatures, checks types, intersects initialized names at branch joins and validates returns and loop control. The annotated tree is wrapped as Typed after validation. No raw source is evaluated by the runtime.
+- src/runtime.rs handles control flow, fresh call frames, typed input, output and resource accounting. src/value.rs uses signed 64-bit coefficients and i128 intermediates for exact arithmetic.
+- src/tests.rs and tests/cli.rs cover unit checks, F01–F30, additional regressions and example fixtures. README.md and AGENTS.md document the workflow. FLOW_SPEC.md, CODEX_START.md, examples and expected outputs are unchanged.
 
-## Next assignment
+## Verification on Linux x86-64, Rust 1.100.1
 
-Follow FLOW_SPEC.md §14–16. Build a small vertical slice: tokenize, parse, validate, and execute `Say "Hello, world!"` end to end with real Rust tests. Then incrementally implement the remaining mandatory profile. Do not claim full v0.1 compatibility until every required behavior is tested.
+Debug build, release build, formatting and Clippy with warnings denied passed. 3 unit tests and 66 CLI tests passed. The separately invoked benchmark passed. All four examples matched their existing fixtures byte for byte, with exit status zero and empty stderr. Check mode emitted no output.
 
-## Design decisions
+The manual benchmark command in README.md measures medians of 11 samples in one optimized process after vocabulary initialization. Compiling an assignment and 10,000 updates took 11.79 ms. Executing 100,000 increments in a previously compiled loop took 10.97 ms. Linux VmHWM was 15,660 KiB for the entire benchmark process. These are local observations, not throughput guarantees.
 
-The specification defines the language, not operating-system functionality. Source format is .flow; the initial execution architecture is typed IR with an interpreter. English sentence patterns and synonyms must normalize before execution.
+## Limitations and next milestones
 
-## Known limitations
-
-No executable, compiler, parser, interpreter, installer, bytecode encoding, native backend or operating system has been built. The examples and fixtures describe expected behavior, not verified runtime results.
+- See README.md for limits. No aggregate heap quota, host cancellation API or input timeout. Source loading and ordinary allocations depend on host resources. Invalid UTF-8 is reported by byte offset. Diagnostics stop at the first error.
+- Tests cover mandatory table cases, not every possible syntax combination. Audit diagnostic codes and locations, stress large inputs and test additional platforms before release.
+- The typed representation shares tree nodes with the parser. Names remain string keys. Profile symbol slots and a separate lowered instruction representation before optimizing.
+- Next, document and test versioned portable bytecode with an artifact verifier and differential tests against the interpreter. Design optional libraries around explicit host capabilities. Native compilation, formatter, debugger and self-hosting remain future milestones.

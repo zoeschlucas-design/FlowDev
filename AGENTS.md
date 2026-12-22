@@ -33,3 +33,7 @@ Flow is an independent, English-first general-purpose programming language, not 
 6. Stop for user review before making incompatible changes to the language standard.
 
 If a necessary tool, environment, or permission is unavailable, state the blocker and exact verification still needed. Do not fabricate test output.
+
+## Rust bootstrap verification
+
+Run the commands in README.md from the repository root. Keep the TSV registry and parser aligned and preserve independent golden fixtures. Record benchmark conditions and separate compiler timing from interpreter timing. Keep language changes subject to the approval rule above.

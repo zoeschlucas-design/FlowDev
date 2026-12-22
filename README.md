@@ -11,29 +11,37 @@ Increase account balance by ten
 Say "Your balance is " followed by account balance
 ```
 
-## Project status
+## Run Flow
 
-The first language specification is complete; implementation has not begun. This starter kit contains the language standard and instructions for Codex, examples, and test fixtures. It does not contain a runnable compiler.
+The development compiler uses stable Rust and the standard library. Build from the repository root with Cargo. No third-party crates are required.
 
-- [FLOW_SPEC.md](FLOW_SPEC.md): authoritative language design baseline.
-- [AGENTS.md](AGENTS.md): standing instructions for development agents.
-- [PROJECT_STATE.md](PROJECT_STATE.md): persistent implementation status.
-- [CODEX_START.md](CODEX_START.md): initial development assignment.
-- `examples/`: proposed valid Flow programs.
-- `tests/fixtures/`: manually specified golden outputs.
-
-## First milestone
-
-Build a dependency-light Rust bootstrap CLI capable of checking and executing Flow programs, following the formal specification. Start by running hello.flow end to end and testing the result, then implement the remaining v0.1 profile.
-
-Planned CLI:
-
-```text
-flow run examples/hello.flow
-flow check examples/hello.flow
-flow --version
+```sh
+cargo build --release --locked
+./target/release/flow --version
+./target/release/flow check examples/functions.flow
+./target/release/flow run examples/hello.flow
+./target/release/flow examples/balance.flow
 ```
 
-These commands are not available until the CLI is implemented.
+Use `cargo install --path . --locked` to install the command in Cargo's bin directory. Check validates the entire program without running it. Successful commands exit with zero. Errors go to stderr. Program output goes to stdout.
 
-Scope: Flow programming language, not FlowOS. Distribution licensing is left to Lucas; do not assume an open-source license or publish the repository publicly.
+## How compilation works
+
+The lexer tracks original spelling and Unicode scalar columns. The parser indexes the [standard vocabulary](vocabulary/fsv.tsv) by initial word and uses grammar context to choose phrases. In the registry, tabs separate fields, pipes separate synonyms, and an underscore stands for a phrase in its grammar. The full grammar in [FLOW_SPEC.md](FLOW_SPEC.md) is authoritative.
+
+The checker collects signatures, resolves types and checks initialization and return paths. It annotates the canonical tree in place. Only the resulting typed program can enter the interpreter. The runtime uses isolated frames, reference-counted immutable text and checked fixed-point operations. Flow programs have access to host text streams only.
+
+## Limits
+
+Use `flow run program.flow --budget 2000000` to change the default one million steps. Statements, evaluated expressions and loop iterations each consume a step. Calls are limited to 64 active invocations and the evaluation stack to 256 levels. The parser allows 64 block levels, 64 recursive expression levels and 256 tokens per line. Text values and answers are bounded to 1 MiB each and total output to 4 MiB. Use host process limits for untrusted programs. See [project state](PROJECT_STATE.md) for remaining work.
+
+## Development
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test --locked
+cargo test --release --bin flow benchmark -- --ignored --nocapture
+```
+
+See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project instructions. Distribution licensing remains with Lucas.

@@ -1,0 +1,89 @@
+use super::*;
+#[test]
+fn spans_and_original_spelling() {
+    let lines = lexer::lex("\tSaY \"🌿 #\" followed BY Total\tPay. # ignored\r\n").unwrap();
+    let l = &lines[0];
+    assert_eq!(l[0].raw, "SaY");
+    assert_eq!(l[0].key, "say");
+    assert_eq!(l[1].text.as_deref(), Some("🌿 #"));
+    assert_eq!(l[2].p.col, 12);
+    assert_eq!(l[4].raw, "Total");
+    assert_eq!(l[5].p.line, 1);
+}
+#[test]
+fn registry_integrity() {
+    let v = vocabulary::registry();
+    assert_eq!(v.numbers.len(), 1000);
+    for row in include_str!("../vocabulary/fsv.tsv").lines().skip(1) {
+        let f: Vec<_> = row.split('\t').collect();
+        for idx in [0, 1, 3, 4] {
+            assert!(!f[idx].is_empty())
+        }
+        assert_eq!(f[5], "0.1")
+    }
+    for (s, n) in &v.numbers {
+        let typed = compile(&format!("Say {s}")).unwrap().into_program();
+        let Stmt::Say(e) = &typed.body[0].1 else {
+            panic!()
+        };
+        assert!(matches!(e.kind,Kind::Lit(Value::Whole(x)) if x==*n))
+    }
+}
+#[test]
+fn canonical_tree() {
+    for prefix in ["say", "print", "display", "show"] {
+        let program = compile(&format!("{prefix} 1 added to 2 times 3"))
+            .unwrap()
+            .into_program();
+        let Stmt::Say(e) = &program.body[0].1 else {
+            panic!()
+        };
+        assert_eq!(e.ty, Some(Ty::Whole));
+        let Kind::Apply(Op::Plus, args) = &e.kind else {
+            panic!()
+        };
+        assert!(matches!(args[1].kind, Kind::Apply(Op::Times, _)));
+    }
+    for line in [
+        "Set x to 1",
+        "Let x be 1",
+        "Assign 1 to x",
+        "Make x equal to 1",
+        "x is 1",
+    ] {
+        let program = compile(line).unwrap().into_program();
+        assert!(matches!(&program.body[0].1,Stmt::Set(n,Some(Ty::Whole),_) if n=="x"))
+    }
+}
+#[test]
+#[ignore = "manual release benchmark"]
+fn benchmark() {
+    use std::time::Instant;
+    let source = format!("total is 0\n{}", "Add 1 to total\n".repeat(10000));
+    let _ = compile("Say 0").unwrap();
+    let mut results = vec![];
+    for _ in 0..11 {
+        let start = Instant::now();
+        let typed = compile(&source).unwrap();
+        results.push(start.elapsed());
+        drop(typed)
+    }
+    results.sort();
+    println!("compile 10001 statements median {:?}", results[5]);
+    results.clear();
+    for _ in 0..11 {
+        let typed =
+            compile("total is 0\nRepeat 100000 times\nAdd 1 to total\nEnd repeat\nSay total")
+                .unwrap();
+        let mut out = vec![];
+        let start = Instant::now();
+        runtime::run(typed, io::empty(), &mut out, 1000000).unwrap();
+        results.push(start.elapsed());
+        assert_eq!(out, b"100000\n");
+    }
+    results.sort();
+    println!("run 100000 increments median {:?}", results[5]);
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+        println!("{:?}", status.lines().find(|s| s.starts_with("VmHWM:")))
+    }
+}
