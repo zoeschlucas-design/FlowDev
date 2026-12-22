@@ -1,0 +1,56 @@
+"""Verify an extracted SDK using only its own binaries and user files."""
+from pathlib import Path
+import hashlib
+import os
+import subprocess
+import tempfile
+from zipfile import ZipFile
+
+
+def verify_archive(bundle):
+    with tempfile.TemporaryDirectory(prefix="Flow clean home ") as temp:
+        home = Path(temp)
+        sdk = home / "Flow"
+        with ZipFile(bundle) as archive:
+            archive.extractall(home)
+            for info in archive.infolist():
+                if info.external_attr >> 16 & 0o111:
+                    (home / info.filename).chmod(0o755)
+        for line in (sdk / "SHA256SUMS").read_text(encoding="utf8").splitlines():
+            digest, name = line.split("  ", 1)
+            if hashlib.sha256((sdk / name).read_bytes()).hexdigest() != digest:
+                raise RuntimeError(f"SDK checksum mismatch for {name}")
+
+        env = dict(os.environ, HOME=str(home))
+        if os.name != "nt":
+            env.update(SHELL="/bin/sh", PATH="/bin:/usr/bin")
+            for _ in range(2):
+                subprocess.run(["sh", sdk / "install.sh"], env=env, check=True, timeout=20)
+            if (home / ".profile").read_text().count("flow-sdk/bin") != 1:
+                raise RuntimeError("Duplicate or absent PATH entry")
+            sdk = home / ".local/share/flow-sdk"
+            subprocess.run(["sh", "-c", '. "$HOME/.profile" && flow --version'],
+                           env=env, check=True, timeout=10)
+
+        env["PATH"] = str(sdk / "bin")
+        work = home / "project with spaces"
+        work.mkdir()
+
+        def run(tool, *args):
+            executable = sdk / "bin" / (tool + (".exe" if os.name == "nt" else ""))
+            return subprocess.run([executable, *args], cwd=work, env=env, check=True,
+                                  capture_output=True, timeout=15).stdout
+
+        (work / "Flow.pkg").write_bytes(b"greet ^1.0.0\n")
+        package = work / "packages/greet/1.0.0"
+        package.mkdir(parents=True)
+        (package / "Flow.pkg").write_bytes(b"")
+        (package / "main.flow").write_bytes(b'Say "Offline SDK"\n')
+        run("flowpkg", "lock")
+        (work / "packages").rename(work / "disconnected")
+        run("flowpkg", "install", "--from-lock")
+        run("flowpkg", "verify")
+        run("flow", "build", "flow-vendor/greet/main.flow", "-o", "greet.flowb")
+        if run("flowvm", "greet.flowb") != b"Offline SDK\n":
+            raise RuntimeError("Offline execution failed")
+        print("Extracted SDK checksums, package replay and isolated execution passed")

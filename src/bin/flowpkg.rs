@@ -27,6 +27,9 @@ impl Constraint {
     }
 }
 fn version(s: &str) -> Result<Version> {
+    if s.len() > 32 {
+        return Err("Invalid version length".into());
+    }
     let nums: Vec<_> = s
         .split('.')
         .map(|n| n.parse::<u32>().ok().filter(|v| v.to_string() == n))
@@ -194,42 +197,42 @@ fn put(path: &Path, text: &str) -> Result<()> {
         .and_then(|mut f| f.write_all(text.as_bytes()))
         .map_err(|e| format!("{}: {e}", path.display()))
 }
-fn run() -> Result<()> {
-    let args: Vec<_> = std::env::args().skip(1).collect();
-    if args == ["--version"] {
-        println!("FlowPkg {}", env!("CARGO_PKG_VERSION"));
-        return Ok(());
+
+type Sources = BTreeMap<String, String>;
+type Graph = BTreeMap<String, Requirements>;
+
+fn validate(root: &Requirements, chosen: &Solution, graph: &Graph) -> Result<()> {
+    for (n, c) in root.iter().chain(graph.values().flatten()) {
+        if !chosen.get(n).is_some_and(|v| c.matches(*v)) {
+            return Err(format!("Pin for {n} violates dependency requirements"));
+        }
     }
-    if args != ["lock"] && args != ["install", "--locked"] {
-        return Err("Use flowpkg lock or flowpkg install --locked".into());
+    let mut done = BTreeSet::new();
+    if !root
+        .keys()
+        .all(|n| visit(n, graph, &mut BTreeSet::new(), &mut done))
+        || done.len() != chosen.len()
+    {
+        return Err("Cyclic or unreachable dependency".into());
     }
-    let root_text = read(Path::new("Flow.pkg"), 65536)?;
-    let root = manifest(&root_text)?;
+    Ok(())
+}
+
+fn local(n: &str, v: Version) -> Result<(String, String)> {
+    let dir = package(n, v);
+    directory(dir.parent().unwrap())?;
+    directory(&dir)?;
+    Ok((
+        read(&dir.join("Flow.pkg"), 65536)?,
+        read(&dir.join("main.flow"), 8 * 1024 * 1024)?,
+    ))
+}
+
+fn lock(root_text: &str, root: &Requirements) -> Result<()> {
     directory(Path::new("packages"))?;
-    let lock = Path::new("Flow.lock");
     let mut chosen = Solution::new();
-    let prior = if args[0] == "install" {
-        let old = read(lock, MAX)?;
-        let header = old.split_once("\n\n").ok_or("Malformed lockfile")?.0;
-        let mut lines = header.lines();
-        if lines.next() != Some("FlowLock 1") {
-            return Err("Unsupported lockfile".into());
-        }
-        for line in lines {
-            let (name, v) = line.split_once(' ').ok_or("Bad pin")?;
-            if !valid(name)
-                || chosen.insert(name.into(), version(v)?).is_some()
-                || chosen.len() > 128
-            {
-                return Err("Bad lock entry".into());
-            }
-        }
-        Some(old)
-    } else {
-        None
-    };
-    let mut graph = BTreeMap::new();
-    if prior.is_none() && !solve(&root, &mut chosen, &mut graph, &mut 4096)? {
+    let mut graph = Graph::new();
+    if !solve(root, &mut chosen, &mut graph, &mut 4096)? {
         return Err("Missing, cyclic or conflicting local dependencies".into());
     }
     let mut snapshot = String::from("FlowLock 1\n");
@@ -237,46 +240,150 @@ fn run() -> Result<()> {
         snapshot.push_str(&format!("{n} {}\n", label(*v)))
     }
     snapshot.push_str(&format!("\n{}\n{root_text}", root_text.len()));
-    let mut sources = BTreeMap::new();
     for (n, &v) in &chosen {
-        let dir = package(n, v);
-        directory(dir.parent().unwrap())?;
-        directory(&dir)?;
-        let spec = read(&dir.join("Flow.pkg"), 65536)?;
+        let (spec, src) = local(n, v)?;
         graph.insert(n.clone(), manifest(&spec)?);
-        let src = read(&dir.join("main.flow"), 8 * 1024 * 1024)?;
-        snapshot.push_str(&format!("{} {}\n{spec}{src}", spec.len(), src.len()));
+        snapshot.push_str(&format!("{} {}\n", spec.len(), src.len()));
+        snapshot.push_str(&spec);
+        snapshot.push_str(&src);
         if snapshot.len() > MAX {
             return Err("Lock exceeds 16 MiB".into());
         }
-        sources.insert(n, src);
     }
-    if prior.is_none() {
-        return put(lock, &snapshot);
+    validate(root, &chosen, &graph)?;
+    put(Path::new("Flow.lock"), &snapshot)
+}
+
+// FlowLock stores UTF-8 byte counts. Slice only at checked character boundaries.
+struct Cursor<'a>(&'a str);
+impl<'a> Cursor<'a> {
+    fn line(&mut self) -> Result<&'a str> {
+        let (head, rest) = self.0.split_once('\n').ok_or("Truncated lock header")?;
+        self.0 = rest;
+        Ok(head)
     }
-    if prior.as_ref() != Some(&snapshot) {
-        return Err("Lock mismatch. Check manifests and source bytes.".into());
-    }
-    for (n, c) in root.iter().chain(graph.values().flatten()) {
-        if !chosen.get(n).is_some_and(|v| c.matches(*v)) {
-            return Err("Pin violates dependency requirements".into());
+    fn field(&mut self, size: &str, max: usize) -> Result<&'a str> {
+        let n = size
+            .parse::<usize>()
+            .map_err(|_| "Invalid lock field length")?;
+        if n > max || n.to_string() != size {
+            return Err("Invalid lock field length".into());
         }
+        let (field, rest) = self
+            .0
+            .split_at_checked(n)
+            .ok_or("Truncated or invalid UTF-8 field")?;
+        self.0 = rest;
+        Ok(field)
     }
-    let mut done = BTreeSet::new();
-    if !root
-        .keys()
-        .all(|n| visit(n, &graph, &mut BTreeSet::new(), &mut done))
-        || done.len() != chosen.len()
-    {
-        return Err("Cyclic or unreachable dependency".into());
+}
+fn load(
+    text: &str,
+    root_text: &str,
+    root: &Requirements,
+    compare_store: bool,
+) -> Result<(Solution, Sources)> {
+    let mut cursor = Cursor(text);
+    if cursor.line()? != "FlowLock 1" {
+        return Err("Unsupported lockfile".into());
     }
-    let out = Path::new("flow-vendor");
-    fs::create_dir(out).map_err(|e| format!("Create flow-vendor: {e}"))?;
+    let mut chosen = Solution::new();
+    loop {
+        let line = cursor.line()?;
+        if line.is_empty() {
+            break;
+        }
+        let (n, v) = line.split_once(' ').ok_or("Invalid lock pin")?;
+        if !valid(n)
+            || chosen.len() >= 128
+            || chosen
+                .last_key_value()
+                .is_some_and(|(prev, _)| prev.as_str() >= n)
+        {
+            return Err("Invalid, repeated or unsorted package name".into());
+        }
+        chosen.insert(n.into(), version(v)?);
+    }
+    let size = cursor.line()?;
+    if cursor.field(size, 65536)? != root_text {
+        return Err("Root Flow.pkg differs from Flow.lock".into());
+    }
+    let mut sources = Sources::new();
+    let mut graph = Graph::new();
+    if compare_store {
+        directory(Path::new("packages"))?
+    }
+    for (name, &v) in &chosen {
+        let (a, b) = cursor
+            .line()?
+            .split_once(' ')
+            .ok_or("Missing package lengths")?;
+        let spec = cursor.field(a, 65536)?;
+        let src = cursor.field(b, 8 * 1024 * 1024)?;
+        graph.insert(name.clone(), manifest(spec)?);
+        if compare_store {
+            let (local_spec, local_src) = local(name, v)?;
+            if local_spec != spec || local_src != src {
+                return Err(format!("Lock mismatch for {name}"));
+            }
+        }
+        sources.insert(name.clone(), src.to_owned());
+    }
+    if !cursor.0.is_empty() {
+        return Err("Trailing bytes in Flow.lock".into());
+    }
+    validate(root, &chosen, &graph)?;
+    Ok((chosen, sources))
+}
+
+fn verify(out: &Path, sources: &Sources) -> Result<()> {
+    directory(out)?;
     for (n, src) in sources {
         let dir = out.join(n);
+        directory(&dir)?;
+        if read(&dir.join("main.flow"), 8 * 1024 * 1024)? != *src {
+            return Err(format!("Installed source differs from Flow.lock for {n}"));
+        }
+    }
+    println!("Verified {} pinned sources", sources.len());
+    Ok(())
+}
+
+fn run() -> Result<()> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["--version"] {
+        println!("FlowPkg {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
+    let compare_store = args == ["install", "--locked"];
+    if args != ["lock"]
+        && !compare_store
+        && args != ["install", "--from-lock"]
+        && args != ["verify"]
+    {
+        return Err("Use flowpkg lock, install --locked, install --from-lock or verify".into());
+    }
+    let text = read(Path::new("Flow.pkg"), 65536)?;
+    let root = manifest(&text)?;
+    if args == ["lock"] {
+        return lock(&text, &root);
+    }
+    let (chosen, sources) = load(
+        &read(Path::new("Flow.lock"), MAX)?,
+        &text,
+        &root,
+        compare_store,
+    )?;
+    let out = Path::new("flow-vendor");
+    if args == ["verify"] {
+        return verify(out, &sources);
+    }
+    fs::create_dir(out).map_err(|e| format!("Create flow-vendor: {e}"))?;
+    for (n, src) in sources {
+        let dir = out.join(&n);
         fs::create_dir(&dir).map_err(|e| e.to_string())?;
         put(&dir.join("main.flow"), &src)?;
-        println!("Installed {n} {}", label(chosen[n]));
+        println!("Installed {n} {}", label(chosen[&n]));
     }
     Ok(())
 }

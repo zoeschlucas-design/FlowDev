@@ -15,7 +15,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | SDK | Linux install and examples, Windows setup and PATH | macOS install, signed distribution, reproducible clean-machine installation across targets | 2/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange | Stable format compatibility | 4/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
-| Packages and libraries | Local dependency resolution, locked offline rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
+| Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
 | Native generation | — | Machine lowering, register allocation, linking, standalone application, optimization equivalence | 0/5 |
 | Additional targets | — | Second native ABI, WebAssembly, cross-compilation of Flow programs, embedded target, freestanding target | 0/5 |
 | Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
@@ -54,9 +54,9 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |
 | Typed list profile | Tested | P1 | Linux source and FlowB format 2 tests cover list literals, append, one-based item access, length and value semantics. |
 | User-defined records, enums, maps and custom data structures | Planned | P1 | Type identity, layout, equality, allocation, diagnostics and approved grammar. |
-| Modules, namespaces, imports, exports | Planned | P1 | Visibility, cycle rules, symbol identity and multi-file checking. |
+| Modules, namespaces, imports, exports | Specification drafted | P1 | Held for review in docs/MODULES-PROPOSAL.md. No syntax enabled. |
 | Structured error handling | Planned | P1 | Failure values, propagation, cleanup and compatibility with existing runtime errors. |
-| Offline packages and dependency resolution | Tested | P1 | Linux FlowPkg local packages, exact snapshots, transitive resolution, locked replay and byte-identical rebuild. No imports or remote registry. |
+| Offline packages and dependency resolution | Tested | P1 | Linux FlowPkg local packages, portable restore and verification, exact snapshots, transitive resolution, locked replay and byte-identical rebuild. No imports or remote registry. |
 | Foreign functions and data exchange | Planned | P2 | ABI, ownership, encoding, schemas and explicit host permissions. |
 | Native compilation | Planned | P2 | Windows x64 first. Lowering, instruction selection, allocation, relocations and linking. Rust host binaries do not count. |
 | Self-hosted tools, compiler and runtime | Planned | P2 | Collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |

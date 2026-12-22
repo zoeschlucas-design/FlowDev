@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
+from verify import verify_archive
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -54,6 +55,7 @@ with ZipFile(bundle) as archive:
     if archive.testzip():
         raise SystemExit("archive integrity check failed")
 if args.verify:
+    verify_archive(bundle)
     for exe in (stage / "bin").iterdir():
         subprocess.run([exe, "--version"], check=True)
         if exe.stem == "flowpkg":
