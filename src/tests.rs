@@ -126,3 +126,70 @@ fn editor_check_never_executes_and_keeps_scopes() {
     assert!(text.contains("call\t0\tgreet"));
     assert!(text.contains("E\t6\t16\t2001"));
 }
+
+#[test]
+fn bytecode_structure_and_verification() {
+    let image = bytecode::encode(compile("Say 1").unwrap());
+    assert_eq!(image, bytecode::encode(compile("Say 1").unwrap()));
+    for end in 0..image.len() {
+        assert!(bytecode::decode(&image[..end], false).is_err())
+    }
+    for (idx, b) in [(5, 2), (7, 9), (12, 255), (16, 0), (24, 255), (33, 254)] {
+        let mut bad = image.clone();
+        bad[idx] = b;
+        assert!(bytecode::decode(&bad, false).is_err())
+    }
+    let mut bad = bytecode::encode(compile("Halt").unwrap());
+    bad[24] = 41;
+    assert!(bytecode::decode(&bad, false).is_err());
+    let mut bad = bytecode::encode(compile("Say true").unwrap());
+    bad[33] = 7;
+    assert!(bytecode::decode(&bad, false).is_err());
+    for source in [
+        include_str!("../examples/functions.flow"),
+        include_str!("../examples/balance.flow"),
+        "If true\nSay 1\nElse\nSay 2\nEnd if",
+    ] {
+        let bytes = bytecode::encode(compile(source).unwrap());
+        let (typed, _) = bytecode::decode(&bytes, false).unwrap();
+        assert_eq!(bytecode::encode(typed), bytes);
+        for i in 0..bytes.len() {
+            let mut mutated = bytes.clone();
+            mutated[i] ^= 0xff;
+            let _ = bytecode::decode(&mutated, false);
+        }
+    }
+}
+#[test]
+#[ignore = "manual release benchmark"]
+fn bytecode_benchmark() {
+    use std::time::Instant;
+    let src = format!("total is 0\n{}", "Add 1 to total\n".repeat(10000));
+    let small = bytecode::encode(
+        compile("total is 0\nRepeat 100000 times\nAdd 1 to total\nEnd repeat\nSay total").unwrap(),
+    );
+    let (mut encode, mut decode, mut run) = (vec![], vec![], vec![]);
+    for _ in 0..11 {
+        let typed = compile(&src).unwrap();
+        let t = Instant::now();
+        let image = bytecode::encode(typed);
+        encode.push(t.elapsed());
+        let t = Instant::now();
+        let (typed, _) = bytecode::decode(&image, false).unwrap();
+        decode.push(t.elapsed());
+        drop(typed);
+        let (typed, _) = bytecode::decode(&small, false).unwrap();
+        let mut out = vec![];
+        let t = Instant::now();
+        runtime::run(typed, io::empty(), &mut out, 1000000).unwrap();
+        run.push(t.elapsed());
+        assert_eq!(out, b"100000\n");
+    }
+    encode.sort();
+    decode.sort();
+    run.sort();
+    println!(
+        "FlowB median encode {:?}, verify/load {:?}, run {:?}",
+        encode[5], decode[5], run[5]
+    )
+}

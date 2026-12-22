@@ -40,3 +40,11 @@ Local results on Linux x64: release suite 73 passed, formatting and Clippy clean
 GitHub description update attempted after the editor milestone. Repository metadata write failed with HTTP 403 Resource not accessible by integration. The current description remains “Flow Programing Language”. Code push succeeded. Desired description: Flow v0.1-dev | Rust compiler and offline VS Code integration verified on Linux. SDK in development. Updating metadata needs repository Administration write access for the GitHub integration. No release or Marketplace publication was authorized. No completion date has been set.
 
 Native SDK CI follow-up: Ubuntu passed. Windows job 158077033389 showed checkout converting the balance.stdout golden newline from 10 to 13,10. .gitattributes now preserves LF for fixtures, registry and shell scripts. The compiler output stayed unchanged. CI rerun pending.
+
+## Portable execution milestone, development format 1
+
+src/bytecode.rs encodes, decodes, validates and disassembles structured prefix instructions. src/lib.rs dispatches build, check, disassemble and execution. The VM interprets decoded nodes using the existing checked runtime. docs/FLOWB.md describes layout and limits. sdk/package.py now verifies artifacts against all fixtures. No source semantics changed.
+
+Linux results: 75 tests passed in debug and release. src/tests.rs checks corrupt structures, truncations, mutations and round trips. tests/cli.rs compares successful compilation and execution across source and bytecode for the shared case suite, including stdout, exit code, first diagnostic and location. Errors omit original source excerpts when only an image is available. Release benchmark medians of 11 (single test thread): source compile 15.48 ms, encoding after compile 1.45 ms, verification and loading 4.92 ms for 10,001 statements. Running 100,000 increments took 14.35 ms from a source-compiled tree and 13.45 ms from a decoded tree. Both use the same execution engine. Treat timing variation as noise.
+
+Open gates: verify native platform matrix and installer, increase verifier stress coverage and assess resource usage. Continue with approval-gated language expansion and independent local package tooling. No native backend or self-hosting is claimed.

@@ -29,6 +29,41 @@ fn case(source: impl AsRef<[u8]>, input: &str, expected: &str, code: u16) {
         .write_all(input.as_bytes())
         .unwrap();
     let result = child.wait_with_output().unwrap();
+    let artifact = path.with_extension("flowb");
+    let built = Command::new(FLOW).arg("build").arg(&path).output().unwrap();
+    if built.status.success() {
+        let mut vm = Command::new(env!("CARGO_BIN_EXE_flowvm"))
+            .arg(&artifact)
+            .args(["--budget", "1000"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        vm.stdin
+            .take()
+            .unwrap()
+            .write_all(input.as_bytes())
+            .unwrap();
+        let other = vm.wait_with_output().unwrap();
+        assert_eq!(other.status, result.status);
+        assert_eq!(other.stdout, result.stdout);
+        let vm_error = String::from_utf8(other.stderr)
+            .unwrap()
+            .replace(artifact.to_str().unwrap(), path.to_str().unwrap());
+        assert_eq!(
+            vm_error.lines().take(2).collect::<Vec<_>>(),
+            String::from_utf8_lossy(&result.stderr)
+                .lines()
+                .take(2)
+                .collect::<Vec<_>>()
+        );
+        fs::remove_file(&artifact).unwrap();
+    } else {
+        assert_ne!(code, 0);
+        assert_eq!(built.stderr, result.stderr);
+        assert!(!artifact.exists());
+    }
     fs::remove_file(&path).unwrap();
     let err = String::from_utf8(result.stderr).unwrap();
     assert_eq!(result.status.code(), Some(i32::from(code != 0)), "{err}");
@@ -541,4 +576,37 @@ fn invalid_utf8_location() {
     fs::remove_file(path).unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert!(out.stderr.starts_with(b"Flow error F3008"));
+}
+
+#[test]
+fn bytecode_commands_and_corrupt_artifacts() {
+    let path = std::env::temp_dir().join(format!("flow-image-{}.flowb", std::process::id()));
+    let out = Command::new(FLOW)
+        .args(["build", "examples/functions.flow", "-o"])
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    for op in ["check", "disassemble", "run"] {
+        let r = Command::new(FLOW).arg(op).arg(&path).output().unwrap();
+        assert!(r.status.success() && r.stderr.is_empty());
+        match op {
+            "check" => assert!(r.stdout.is_empty()),
+            "disassemble" => assert!(String::from_utf8(r.stdout)
+                .unwrap()
+                .contains("CALL calculate total")),
+            _ => assert_eq!(r.stdout, include_bytes!("fixtures/functions.stdout")),
+        }
+    }
+    let mut data = fs::read(&path).unwrap();
+    data.push(0);
+    fs::write(&path, data).unwrap();
+    let r = Command::new(env!("CARGO_BIN_EXE_flowvm"))
+        .arg(&path)
+        .output()
+        .unwrap();
+    assert!(
+        !r.status.success() && r.stdout.is_empty() && r.stderr.starts_with(b"Flow error F4001")
+    );
+    fs::remove_file(path).unwrap()
 }

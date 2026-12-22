@@ -53,3 +53,14 @@ See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project inst
 ## SDK development builds
 
 The compiler and FlowVM share the Rust library in src/lib.rs. See [installation](sdk/INSTALL.md). For a native build run `cargo build --release --locked`, build and package the VSIX as described above, then run `python sdk/package.py --verify`. The SDK workflow builds CI artifacts without publishing releases. Native Windows and macOS validation is pending. [Project state](PROJECT_STATE.md) tracks verified milestones.
+
+## Portable bytecode preview
+
+```sh
+flow build examples/functions.flow -o demo.flowb
+flow check demo.flowb
+flow disassemble demo.flowb
+flowvm demo.flowb
+```
+
+Build creates a new file and refuses to overwrite an existing path. With no output option it uses the source basename plus .flowb. The experimental [binary instruction format](docs/FLOWB.md) uses a verified structured interpreter shared with source execution.

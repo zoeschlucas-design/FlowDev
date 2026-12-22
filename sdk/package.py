@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import shutil
 import subprocess
+import tempfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parents[1]
@@ -25,7 +26,7 @@ for name in ["flow", "flowvm"]:
     dest = stage / "bin" / (name + suffix)
     shutil.copy2(release / dest.name, dest)
     dest.chmod(0o755)
-for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md"]:
+for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md"]:
     shutil.copy2(root / name, stage)
 shutil.copytree(root / "examples", stage / "examples")
 editor = root / "editors/vscode"
@@ -60,5 +61,12 @@ if args.verify:
             expected = (root / "tests/fixtures" / (src.stem+".stdout")).read_bytes()
             if actual.stdout != expected or actual.stderr:
                 raise SystemExit(f"{exe} failed {src}")
-    print("All SDK example outputs matched")
+    with tempfile.TemporaryDirectory() as temp:
+        for src in sorted((stage / "examples").glob("*.flow")):
+            artifact = Path(temp) / (src.stem + ".flowb")
+            subprocess.run([stage / "bin" / ("flow" + suffix), "build", src, "-o", artifact], check=True)
+            actual = subprocess.run([stage / "bin" / ("flowvm" + suffix), artifact], check=True, capture_output=True)
+            if actual.stdout != (root / "tests/fixtures" / (src.stem+".stdout")).read_bytes() or actual.stderr:
+                raise SystemExit(f"FlowVM failed {src}")
+    print("All SDK source and bytecode example outputs matched")
 print(bundle)

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod bytecode;
 mod check;
 mod editor;
 mod lexer;
@@ -42,6 +43,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .ok_or("Expected an unsigned step budget")?;
         args.drain(i..=i + 1);
     }
+    let build = !runtime_only && args.first().is_some_and(|x| x == "build");
+    let list = args.first().is_some_and(|x| x == "disassemble");
+    let mut output = None;
     let (path, check) = match &args[..] {
         [a] if a == "--version" => {
             println!(
@@ -51,10 +55,32 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             );
             return Ok(());
         }
+        [_,src,flag,dest] if build && flag=="-o"=>{output=Some(dest);(src,false)},
+        [_,path] if build||list => (path,false),
         [a] if a != "run" && a != "check" => (a, false),
         [a, b] if a == "check" || a == "run" => (b, a == "check"),
-        _ => return Err("Usage: flow [run|check] FILE [--budget N] or flow --version".into()),
+        _ => return Err("Usage: flow [run|check|disassemble] FILE [--budget N], flow build FILE [-o OUT.flowb], or flow --version".into()),
     };
+    if list || path.ends_with(".flowb") {
+        if build {
+            return Err("Build expects a .flow source file".into());
+        }
+        let mut image = Vec::new();
+        std::fs::File::open(path)
+            .and_then(|file| file.take(bytecode::MAX as u64 + 1).read_to_end(&mut image))
+            .map_err(|e| format!("{path}: {e}"))?;
+        let (typed, listing) = bytecode::decode(&image, list)
+            .map_err(|e| format!("Flow error F4001 — {e} in {path}"))?;
+        if let Some(s) = listing {
+            print!("{s}");
+            return Ok(());
+        }
+        if check {
+            return Ok(());
+        }
+        return runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
+            .map_err(|e| e.render(path, ""));
+    }
     const MAX_SOURCE: u64 = 8 * 1024 * 1024;
     let mut bytes = Vec::new();
     std::fs::File::open(path)
@@ -75,15 +101,26 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         )
     })?;
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    compile(source)
-        .and_then(|typed| {
-            if check {
-                Ok(())
-            } else {
-                runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
-            }
-        })
-        .map_err(|error| error.render(path, source))
+    let typed = compile(source).map_err(|e| e.render(path, source))?;
+    if build {
+        let file = output
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| std::path::Path::new(path).with_extension("flowb"));
+        if !file.extension().is_some_and(|x| x == "flowb") {
+            return Err("Choose a .flowb destination".into());
+        }
+        let image = bytecode::encode(typed);
+        bytecode::decode(&image, false).map_err(|e| format!("Flow error F4001 — {e}"))?;
+        return std::fs::File::create_new(&file)
+            .and_then(|mut f| f.write_all(&image))
+            .map_err(|e| format!("{}: {e}", file.display()));
+    }
+    (if check {
+        Ok(())
+    } else {
+        runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
+    })
+    .map_err(|error| error.render(path, source))
 }
 #[cfg(test)]
 mod tests;
