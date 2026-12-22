@@ -80,21 +80,33 @@ fn compare(src: &str, budget: &str) {
         .unwrap();
     let r = build(target, &source, &dest, budget);
     assert!(r.status.success(), "{}", String::from_utf8_lossy(&r.stderr));
-    fs::remove_file(source).unwrap();
-    let actual = Command::new(dest)
-        .current_dir(&dir.0)
-        .env("PATH", "")
+    let baseline = dir.0.join("baseline.exe");
+    let result = Command::new(FLOW)
+        .args(["native", target])
+        .arg(&source)
+        .arg("-o")
+        .arg(&baseline)
+        .args(["--budget", budget, "--no-opt"])
         .output()
         .unwrap();
-    assert_eq!(expected.status.code(), actual.status.code(), "{src}");
-    assert_eq!(expected.stdout, actual.stdout, "{src}");
-    let code = |data: &[u8]| {
-        String::from_utf8_lossy(data)
-            .split_whitespace()
-            .nth(2)
-            .map(str::to_owned)
-    };
-    assert_eq!(code(&expected.stderr), code(&actual.stderr), "{src}");
+    assert!(result.status.success());
+    fs::remove_file(source).unwrap();
+    for dest in [dest, baseline] {
+        let actual = Command::new(dest)
+            .current_dir(&dir.0)
+            .env("PATH", "")
+            .output()
+            .unwrap();
+        assert_eq!(expected.status.code(), actual.status.code(), "{src}");
+        assert_eq!(expected.stdout, actual.stdout, "{src}");
+        let code = |data: &[u8]| {
+            String::from_utf8_lossy(data)
+                .split_whitespace()
+                .nth(2)
+                .map(str::to_owned)
+        };
+        assert_eq!(code(&expected.stderr), code(&actual.stderr), "{src}");
+    }
 }
 #[test]
 #[cfg(all(
@@ -114,6 +126,11 @@ fn standalone_execution() {
  "If false\nSay 1\nOtherwise if true\nSay 2\nElse\nSay 3\nEnd if\nHalt\nSay 4",
  "Repeat 0 times\nSay 0\nEnd repeat","While true\nEnd while"
  ]{compare(src,"1000")}
+    compare(
+        "x is 3\nSay x minus (x times (x plus (x times (x plus x))))",
+        "500",
+    );
+    compare("x is 2\nSay (x plus 1) times (x minus (x plus 3))", "500");
     for n in 0..14 {
         compare("Repeat two times\nSay 1 plus 2\nEnd repeat", &n.to_string())
     }

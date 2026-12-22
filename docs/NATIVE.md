@@ -22,3 +22,9 @@ Pass --budget when compiling to set the generated program's step budget. Default
 ## Verification
 
 Run `cargo test --release --test native` to cross-build both formats and execute host-compatible binaries on x64 Linux or Windows. The suite removes the source before launch and clears PATH. It compares output, exit status and diagnostic codes with the interpreter, including short-circuit and overflow cases. Run `python sdk/benchmark-native.py` after the release build for a process-level comparison including startup and loading. This single integer loop is not a general performance guarantee.
+
+## Scalar optimization
+
+By default, the expression allocator keeps up to three live left operands in volatile registers R9, R10 and R11. Further operands spill to stack slots in evaluation order. The allocator never retains a temporary across a host call. Variables and repeat counters still live in the frame.
+
+The constant folder evaluates only literal Whole addition, subtraction and multiplication with checked arithmetic. If any intermediate overflows, the code retains its runtime check. Folded expressions debit the same number of steps as the original subtree, including its literals. Use `flow native linux-x64 program.flow -o baseline --no-opt` to disable both passes. Differential tests run both variants against the same interpreter. These are first optimizations for this subset. They give no guarantee of a smaller binary or faster application.

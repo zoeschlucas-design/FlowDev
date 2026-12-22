@@ -1,6 +1,7 @@
 // Direct x86-64 backend for a closed, checked subset. No external assembler,
 // linker, interpreter or source file is required by the emitted program.
 mod image;
+mod optimize;
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -14,6 +15,8 @@ struct Loop {
     breaks: Vec<usize>,
 }
 struct Emitter {
+    optimize: bool,
+    live: usize,
     target: Target,
     code: Vec<u8>,
     imports: Vec<(usize, usize)>,
@@ -163,6 +166,16 @@ impl Emitter {
         Ok(-320 - 8 * self.slots)
     }
     fn expr(&mut self, e: &Expr) -> Res<()> {
+        if self.optimize && matches!(e.kind, Kind::Apply(..)) {
+            if let Some((value, cost)) = optimize::fold(e) {
+                self.emit(&[0x49, 0x81, 0xec]);
+                self.word(cost as i32);
+                self.trap(0x82, 0);
+                self.emit(&[0x48, 0xb8]);
+                self.emit(&value.to_le_bytes());
+                return Ok(());
+            }
+        }
         self.tick();
         if !matches!(e.ty, Some(Ty::Whole | Ty::Boolean)) {
             return Err(unsupported(e.p, "this expression type"));
@@ -189,9 +202,9 @@ impl Emitter {
                         self.here(skip);
                     }
                     _ => {
-                        self.emit(&[0x50]); // spill left to stack
+                        self.save_left();
                         self.expr(&args[1])?;
-                        self.emit(&[0x48, 0x89, 0xc1, 0x58]); // right -> rcx, restore rax
+                        self.restore_left();
                         match op {
                             Plus => self.emit(&[0x48, 0x01, 0xc8]),
                             Minus => self.emit(&[0x48, 0x29, 0xc8]),
@@ -337,12 +350,14 @@ impl Emitter {
     }
 }
 
-pub fn compile(program: check::Typed, target: Target, budget: u64) -> Res<Vec<u8>> {
+pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: bool) -> Res<Vec<u8>> {
     let program = program.into_program();
     if let Some(n) = program.order.first() {
         return Err(unsupported(program.defs[n].p, "definitions"));
     }
     let mut m = Emitter {
+        optimize,
+        live: 0,
         target,
         code: vec![],
         imports: vec![],

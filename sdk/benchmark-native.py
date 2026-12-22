@@ -21,9 +21,11 @@ with tempfile.TemporaryDirectory() as tmp:
     src.write_bytes(b"total is 0\nRepeat 100000 times\nAdd 1 to total\nEnd repeat\nSay total\n")
     subprocess.run([flow, "build", src], check=True)
     subprocess.run([flow, "native", target, src, "-o", app], check=True)
-    samples = {"source": [], "bytecode": [], "native": []}
+    baseline=base/("baseline"+ext)
+    subprocess.run([flow, "native", target, src, "-o", baseline,"--no-opt"],check=True)
+    samples = {"source": [], "bytecode": [], "unoptimized": [], "native": []}
     for _ in range(11):
-        for name, cmd in zip(samples, [[flow,src],[vm,image],[app]]):
+        for name, cmd in zip(samples, [[flow,src],[vm,image],[baseline],[app]]):
             start = time.perf_counter_ns()
             result = subprocess.run(cmd, check=True, capture_output=True, timeout=10)
             samples[name].append((time.perf_counter_ns()-start)/1e6)
@@ -31,4 +33,4 @@ with tempfile.TemporaryDirectory() as tmp:
                 raise RuntimeError(name)
     for name,times in samples.items():
         print(f"{name} median {median(times):.3f} ms")
-    print("Native bytes",app.stat().st_size)
+    print("Native bytes",app.stat().st_size,"unoptimized",baseline.stat().st_size)

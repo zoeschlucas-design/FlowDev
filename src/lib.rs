@@ -65,6 +65,11 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .ok_or("Expected an unsigned step budget")?;
         args.drain(i..=i + 1);
     }
+    let mut optimize = true;
+    if args.first().is_some_and(|s| s == "native") && args.last().is_some_and(|s| s == "--no-opt") {
+        args.pop();
+        optimize = false;
+    }
     let native = if !runtime_only && args.first().is_some_and(|s| s == "native") {
         let [_, target, src, flag, dest] = &args[..] else {
             return Err("Usage: flow native windows-x64|linux-x64 FILE -o OUTPUT".into());
@@ -147,7 +152,8 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     })
     .map_err(|e| e.render(path, source))?;
     if let Some((target, dest)) = native {
-        let data = native::compile(typed, target, budget).map_err(|e| e.render(path, source))?;
+        let data =
+            native::compile(typed, target, budget, optimize).map_err(|e| e.render(path, source))?;
         let mut output = std::fs::File::create_new(dest).map_err(|e| format!("{dest}: {e}"))?;
         output.write_all(&data).map_err(|e| e.to_string())?;
         #[cfg(unix)]
