@@ -10,3 +10,5 @@ Extract the ZIP and run `bin/flow examples/hello.flow` or `bin/flowvm examples/f
 Try `bin/flow build examples/functions.flow -o demo.flowb`, then `bin/flowvm demo.flowb`. See FLOWB.md for the development format. Build refuses to overwrite an existing image.
 
 See PACKAGES.md for local offline resolution with bin/flowpkg and COLLECTIONS.md for the opt-in list profile.
+
+See NATIVE.md for the x86-64 native subset and standalone application commands.

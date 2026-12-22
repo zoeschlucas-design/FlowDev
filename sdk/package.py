@@ -27,7 +27,7 @@ for name in ["flow", "flowvm", "flowpkg"]:
     dest = stage / "bin" / (name + suffix)
     shutil.copy2(release / dest.name, dest)
     dest.chmod(0o755)
-for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "docs/PACKAGES.md", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
+for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "docs/PACKAGES.md", "docs/NATIVE.md", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
     shutil.copy2(root / name, stage)
 shutil.copytree(root / "examples", stage / "examples")
 editor = root / "editors/vscode"

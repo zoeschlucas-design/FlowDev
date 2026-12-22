@@ -1,1 +1,1 @@
-Flow v0.1-dev | English-first compiler, FlowVM, offline SDK and VS Code tools, portable lockfile restore.
+Flow v0.1-dev | Offline compiler, FlowVM, VS Code, FlowPkg and standalone x86-64 preview.

@@ -3,6 +3,7 @@ mod bytecode;
 mod check;
 mod editor;
 mod lexer;
+mod native;
 mod parser;
 mod runtime;
 mod value;
@@ -64,10 +65,27 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .ok_or("Expected an unsigned step budget")?;
         args.drain(i..=i + 1);
     }
+    let native = if !runtime_only && args.first().is_some_and(|s| s == "native") {
+        let [_, target, src, flag, dest] = &args[..] else {
+            return Err("Usage: flow native windows-x64|linux-x64 FILE -o OUTPUT".into());
+        };
+        if flag != "-o" || src.ends_with(".flowb") {
+            return Err("Native compilation requires a source and -o OUTPUT".into());
+        }
+        let target = match target.as_str() {
+            "windows-x64" => native::Target::Windows,
+            "linux-x64" => native::Target::Linux,
+            _ => return Err("Select windows-x64 or linux-x64".into()),
+        };
+        Some((target, dest))
+    } else {
+        None
+    };
     let build = !runtime_only && args.first().is_some_and(|x| x == "build");
     let list = args.first().is_some_and(|x| x == "disassemble");
     let mut output = None;
     let (path, check) = match &args[..] {
+        [_,_,src,_,_] if native.is_some()=>(src,false),
         [a] if a == "--version" => {
             println!(
                 "{} {}",
@@ -128,6 +146,19 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         compile(source)
     })
     .map_err(|e| e.render(path, source))?;
+    if let Some((target, dest)) = native {
+        let data = native::compile(typed, target, budget).map_err(|e| e.render(path, source))?;
+        let mut output = std::fs::File::create_new(dest).map_err(|e| format!("{dest}: {e}"))?;
+        output.write_all(&data).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        if matches!(target, native::Target::Linux) {
+            use std::os::unix::fs::PermissionsExt;
+            output
+                .set_permissions(std::fs::Permissions::from_mode(0o700))
+                .map_err(|e| e.to_string())?;
+        }
+        return Ok(());
+    }
     if build {
         let file = output
             .map(std::path::PathBuf::from)

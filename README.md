@@ -78,3 +78,12 @@ Run `flow --collections profiles/collections/names.flow` from the repository. Th
 [FlowPkg](docs/PACKAGES.md) resolves local package versions, records exact source snapshots and installs a locked graph into a fresh flow-vendor directory. This preview handles single-file packages. The compiler does not import them automatically.
 
 To transport a locked project without its package store, copy Flow.pkg and Flow.lock into a fresh directory and run `flowpkg install --from-lock`, then `flowpkg verify`. This trusts the source snapshots inside the lockfile.
+
+## Native executable preview
+
+```sh
+flow native windows-x64 examples/balance.flow -o balance.exe
+flow native linux-x64 examples/balance.flow -o balance
+```
+
+The [native backend](docs/NATIVE.md) emits standalone applications for a checked subset of Flow. Unsupported features are diagnosed before writing the executable.

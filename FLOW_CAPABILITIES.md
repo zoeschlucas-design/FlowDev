@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 16 of 50 checkpoints · 32% · ████████░░░░░░░░░░░░░░░░░
+**Broad roadmap** · 19 of 50 checkpoints · 38% · █████████▌░░░░░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -16,7 +16,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange | Stable format compatibility | 4/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
-| Native generation | — | Machine lowering, register allocation, linking, standalone application, optimization equivalence | 0/5 |
+| Native generation | Machine lowering, linking, standalone application (Linux x64 subset) | Register allocation, optimization equivalence | 3/5 |
 | Additional targets | — | Second native ABI, WebAssembly, cross-compilation of Flow programs, embedded target, freestanding target | 0/5 |
 | Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
 | Self-hosting | — | Flow-written tool, Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 0/5 |
@@ -58,7 +58,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Structured error handling | Planned | P1 | Failure values, propagation, cleanup and compatibility with existing runtime errors. |
 | Offline packages and dependency resolution | Tested | P1 | Linux FlowPkg local packages, portable restore and verification, exact snapshots, transitive resolution, locked replay and byte-identical rebuild. No imports or remote registry. |
 | Foreign functions and data exchange | Planned | P2 | ABI, ownership, encoding, schemas and explicit host permissions. |
-| Native compilation | Planned | P2 | Windows x64 first. Lowering, instruction selection, allocation, relocations and linking. Rust host binaries do not count. |
+| Native compilation | In development | P2 | Windows PE and Linux ELF writers, checked x64 subset. Linux execution verified. See docs/NATIVE.md for exclusions. |
 | Self-hosted tools, compiler and runtime | Planned | P2 | Collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |
 
 ## Paradigms and systems
