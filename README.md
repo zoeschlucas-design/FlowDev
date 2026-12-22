@@ -45,3 +45,7 @@ cargo test --release --bin flow benchmark -- --ignored --nocapture
 ```
 
 See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project instructions. Distribution licensing remains with Lucas.
+
+## Visual Studio Code
+
+[Build and install Flow for VS Code](editors/vscode/README.md) for offline editing, compiler diagnostics, navigation and terminal execution. The language server uses VS Code's bundled runtime.

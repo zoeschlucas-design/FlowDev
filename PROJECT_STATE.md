@@ -24,3 +24,9 @@ The manual benchmark command in README.md measures medians of 11 samples in one 
 - Tests cover mandatory table cases, not every possible syntax combination. Audit diagnostic codes and locations, stress large inputs and test additional platforms before release.
 - The typed representation shares tree nodes with the parser. Names remain string keys. Profile symbol slots and a separate lowered instruction representation before optimizing.
 - Next, document and test versioned portable bytecode with an artifact verifier and differential tests against the interpreter. Design optional libraries around explicit host capabilities. Native compilation, formatter, debugger and self-hosting remain future milestones.
+
+## Editor milestone
+
+editors/vscode contains the offline extension, separate LSP server, generated TextMate grammar, snippets, configuration, launch-only inline DAP adapter, package scripts and tests. src/editor.rs, src/main.rs and src/parser.rs expose compiler analysis and vocabulary without running programs. src/tests.rs verifies scoped metadata. The source language is unchanged.
+
+73 Rust checks passed in debug. Four Node integration tests passed against the installed VSIX on Linux, covering stdio and IPC, TextMate and snippets, and DAP messages. VS Code 1.151.1 installed the VSIX in an isolated profile. The development extension passed test/host.js in a real extension host with .flow recognition, definition lookup and a terminal task exiting successfully. The package is unpublished. Desktop checks on macOS and Windows, interactive debugging, cross-file modules and formatting beyond indentation remain outstanding.

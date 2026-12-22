@@ -477,3 +477,50 @@ pub fn parse(lines: Vec<Vec<Token>>) -> Res<Program> {
         order: parser.order,
     })
 }
+
+// Editor metadata uses the same token boundaries, phrase index and name
+// recognizer as parsing. It remains available during incomplete edits.
+pub fn editor_lines(lines: &[Vec<Token>], out: &mut impl Write) -> io::Result<()> {
+    let mut scope = 0;
+    for tokens in lines {
+        let mut l = Line::new(tokens);
+        let line = l.t().p.line;
+        let (_, op) = l.lookup();
+        if op == "define" {
+            scope = line
+        }
+        writeln!(out, "L\t{line}\t{op}")?;
+        let mut first = true;
+        while l.i < l.end {
+            let i = l.i;
+            let start = l.t().p.col;
+            let word = l.key();
+            if !word.starts_with(|c: char| c.is_ascii_alphabetic())
+                || registry().reserved.contains(word)
+            {
+                l.i += 1;
+                continue;
+            }
+            let Ok(name) = l.name() else {
+                l.i += 1;
+                continue;
+            };
+            let last = &tokens[l.i - 1];
+            let end = last.p.col + last.raw.len();
+            let prev = if i == 0 { "" } else { &tokens[i - 1].key };
+            let (kind, owner) = if op == "define" && first {
+                ("definition", 0)
+            } else if prev == "of" || (op == "run" && first) {
+                ("call", 0)
+            } else {
+                ("variable", scope)
+            };
+            writeln!(out, "N\t{line}\t{start}\t{end}\t{kind}\t{owner}\t{name}")?;
+            first = false;
+        }
+        if op == "enddef" {
+            scope = 0
+        }
+    }
+    Ok(())
+}

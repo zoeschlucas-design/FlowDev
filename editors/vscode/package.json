@@ -1,0 +1,146 @@
+{
+  "name": "flow-language",
+  "version": "0.1.0",
+  "private": true,
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.16",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
+  },
+  "displayName": "Flow Language",
+  "publisher": "zoeschlucas-design",
+  "description": "Write, check and run English-first Flow programs offline.",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zoeschlucas-design/Flow.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets",
+    "Debuggers"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onLanguage:flow",
+    "onDebugResolve:flow"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "scripts": {
+    "build": "node build.js",
+    "test": "npm run build && node --test test/*.test.js",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "flow",
+        "aliases": [
+          "Flow",
+          "flow"
+        ],
+        "extensions": [
+          ".flow"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "flow",
+        "scopeName": "source.flow",
+        "path": "./flow.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "flow",
+        "path": "./snippets.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "flow.run",
+        "title": "Run Flow",
+        "category": "Flow",
+        "icon": "$(play)"
+      },
+      {
+        "command": "flow.newProject",
+        "title": "New Flow Project",
+        "category": "Flow"
+      },
+      {
+        "command": "flow.compiler",
+        "title": "Select Flow Compiler",
+        "category": "Flow"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "flow.run",
+          "when": "editorLangId == flow",
+          "group": "navigation"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Flow",
+      "properties": {
+        "flow.compilerPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to the Flow compiler. Leave blank for the bundled compiler or PATH."
+        }
+      }
+    },
+    "debuggers": [
+      {
+        "type": "flow",
+        "label": "Flow (launch only)",
+        "languages": [
+          "flow"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Flow program to launch."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "flow",
+            "name": "Launch Flow",
+            "request": "launch",
+            "program": "${file}"
+          }
+        ]
+      }
+    ]
+  }
+}

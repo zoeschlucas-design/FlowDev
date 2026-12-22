@@ -113,3 +113,16 @@ fn diagnostic_window_includes_offending_token() {
         .render("test.flow", &line);
     assert!(msg.ends_with("bad") && msg.len() < 200);
 }
+
+#[test]
+fn editor_check_never_executes_and_keeps_scopes() {
+    let mut out = Vec::new();
+    let src="Say \"not executed\"\nSet total pay to 1\nDefine greet with total pay as text\nSay total pay\nEnd definition\nRun greet with 1";
+    editor::inspect(src.as_bytes(), &mut out).unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(!text.contains("not executed"));
+    assert!(text.contains("variable\t0\ttotal pay"));
+    assert!(text.contains("variable\t3\ttotal pay"));
+    assert!(text.contains("call\t0\tgreet"));
+    assert!(text.contains("E\t6\t16\t2001"));
+}

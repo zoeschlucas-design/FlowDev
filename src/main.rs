@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 mod check;
+mod editor;
 mod lexer;
 mod parser;
 mod runtime;
@@ -19,6 +20,20 @@ fn compile(source: &str) -> Res<check::Typed> {
 }
 fn cli() -> Result<(), String> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
+    if args.first().is_some_and(|s| s == "--editor") {
+        let size = args
+            .get(1)
+            .map(|s| s.parse::<u64>())
+            .transpose()
+            .map_err(|_| "Invalid document length")?
+            .unwrap_or(u64::MAX);
+        return editor::inspect(io::stdin().lock().take(size), io::stdout().lock())
+            .map_err(|e| e.to_string());
+    }
+    if args == ["--vocabulary"] {
+        print!("{}", include_str!("../vocabulary/fsv.tsv"));
+        return Ok(());
+    }
     let mut budget = 1_000_000;
     if let Some(i) = args.iter().position(|x| x == "--budget") {
         budget = args

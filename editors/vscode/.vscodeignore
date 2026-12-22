@@ -1,0 +1,8 @@
+**/*
+!dist/**
+!package.json
+!README.md
+!language-configuration.json
+!snippets.json
+!flow.tmLanguage.json
+!NOTICE.md
