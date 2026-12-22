@@ -2,6 +2,7 @@
 name="flow"
 version="0.1.0-dev"
 edition="2021"
+default-run="flow"
 publish=false
 [profile.release]
 overflow-checks=true

@@ -41,7 +41,7 @@ Use `flow run program.flow --budget 2000000` to change the default one million s
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test --locked
-cargo test --release --bin flow benchmark -- --ignored --nocapture
+cargo test --release --lib benchmark -- --ignored --nocapture
 ```
 
 See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project instructions. Distribution licensing remains with Lucas.
@@ -49,3 +49,7 @@ See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project inst
 ## Visual Studio Code
 
 [Build and install Flow for VS Code](editors/vscode/README.md) for offline editing, compiler diagnostics, navigation and terminal execution. The language server uses VS Code's bundled runtime.
+
+## SDK development builds
+
+The compiler and FlowVM share the Rust library in src/lib.rs. See [installation](sdk/INSTALL.md). For a native build run `cargo build --release --locked`, build and package the VSIX as described above, then run `python sdk/package.py --verify`. The SDK workflow builds CI artifacts without publishing releases. Native Windows and macOS validation is pending. [Project state](PROJECT_STATE.md) tracks verified milestones.

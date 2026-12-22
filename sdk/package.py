@@ -1,0 +1,64 @@
+"""Build a clean SDK ZIP. Only build machines require Python."""
+from pathlib import Path
+import argparse
+import hashlib
+import shutil
+import subprocess
+from zipfile import ZipFile, ZIP_DEFLATED
+
+root = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("--target", help="Rust target triple for a cross build")
+parser.add_argument("--verify", action="store_true", help="Run native fixture checks")
+args = parser.parse_args()
+target = args.target or subprocess.check_output(["rustc", "-vV"], text=True).split("host: ")[1].splitlines()[0]
+if not all(c.isalnum() or c in "-_" for c in target):
+    parser.error("invalid target")
+suffix = ".exe" if "windows" in target else ""
+release = root / "target" / (args.target or "") / "release"
+out = root / "target/sdk"
+stage = out / target / "Flow"
+if stage.exists():
+    shutil.rmtree(stage)
+(stage / "bin").mkdir(parents=True)
+for name in ["flow", "flowvm"]:
+    dest = stage / "bin" / (name + suffix)
+    shutil.copy2(release / dest.name, dest)
+    dest.chmod(0o755)
+for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md"]:
+    shutil.copy2(root / name, stage)
+shutil.copytree(root / "examples", stage / "examples")
+editor = root / "editors/vscode"
+(stage / "editor").mkdir()
+vsix = editor / "flow-language-0.1.0.vsix"
+shutil.copy2(vsix, stage / "editor")
+shutil.copy2(editor / "README.md", stage / "editor")
+with ZipFile(vsix) as archive:
+    for name in ["server.js", "ThirdPartyNotices.txt", "fsv.tsv"]:
+        data = archive.read("extension/dist/" + name)
+        (stage / "editor" / name).write_bytes(data)
+if not suffix:
+    shutil.copy2(root / "sdk/install.sh", stage)
+    (stage / "install.sh").chmod(0o755)
+else:
+    shutil.copy2(root / "sdk/path.ps1", stage)
+files = sorted(p for p in stage.rglob("*") if p.is_file())
+manifest = stage / "SHA256SUMS"
+manifest.write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.relative_to(stage).as_posix()+"\n" for p in files), encoding="utf8")
+bundle = out / ("Flow-0.1-dev-" + target + ".zip")
+with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
+    for item in files + [manifest]:
+        archive.write(item, item.relative_to(stage.parent))
+with ZipFile(bundle) as archive:
+    if archive.testzip():
+        raise SystemExit("archive integrity check failed")
+if args.verify:
+    for exe in (stage / "bin").iterdir():
+        subprocess.run([exe, "--version"], check=True)
+        for src in sorted((stage / "examples").glob("*.flow")):
+            actual = subprocess.run([exe, src], capture_output=True, check=True, timeout=10)
+            expected = (root / "tests/fixtures" / (src.stem+".stdout")).read_bytes()
+            if actual.stdout != expected or actual.stderr:
+                raise SystemExit(f"{exe} failed {src}")
+    print("All SDK example outputs matched")
+print(bundle)
