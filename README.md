@@ -87,3 +87,7 @@ flow native linux-x64 examples/balance.flow -o balance
 ```
 
 The [native backend](docs/NATIVE.md) emits standalone applications for a checked subset of Flow. Unsupported features are diagnosed before writing the executable.
+
+## Canonical formatting
+
+Run `flow format examples/balance.flow` to print a formatted copy without executing or overwriting the source. For list programs add `--collections`. VS Code's Format Document uses the same formatter with the editor's indentation settings. It preserves comments, original names and string contents. Before returning any changes, the compiler checks both programs and compares their typed instructions with source positions removed. Invalid input or an expansion exceeding compiler limits produces no rewrite.

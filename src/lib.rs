@@ -57,6 +57,32 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         }
         return Ok(());
     }
+    if !runtime_only && args.first().is_some_and(|a| a == "--format-stdin") {
+        let [_, len, width] = &args[..] else {
+            return Err("Expected length and indentation".into());
+        };
+        let size = len.parse::<u64>().map_err(|_| "Invalid length")?;
+        let width = width.parse::<usize>().map_err(|_| "Invalid width")?;
+        if width > 16 || size > 8388608 {
+            return Err("Formatting limit exceeded".into());
+        }
+        let unit = if width == 0 {
+            "\t".to_owned()
+        } else {
+            " ".repeat(width)
+        };
+        let mut input = String::new();
+        io::stdin()
+            .lock()
+            .take(size)
+            .read_to_string(&mut input)
+            .map_err(|e| e.to_string())?;
+        let text = parser::format::document(&input, collections, &unit)
+            .map_err(|e| e.render("<editor>", &input))?;
+        print!("{text}");
+        return Ok(());
+    }
+    let format = !runtime_only && args.first().is_some_and(|a| a == "format") && args.len() == 2;
     let mut budget = 1_000_000;
     if let Some(i) = args.iter().position(|x| x == "--budget") {
         budget = args
@@ -102,12 +128,13 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         [_,src,flag,dest] if build && flag=="-o"=>{output=Some(dest);(src,false)},
         [_,path] if build||list => (path,false),
         [a] if a != "run" && a != "check" => (a, false),
+        [_,b] if format=>(b,false),
         [a, b] if a == "check" || a == "run" => (b, a == "check"),
         _ => return Err("Usage: flow [run|check|disassemble] FILE [--budget N], flow build FILE [-o OUT.flowb], or flow --version".into()),
     };
     if list || path.ends_with(".flowb") {
-        if build {
-            return Err("Build expects a .flow source file".into());
+        if build || format {
+            return Err("This command expects a .flow source file".into());
         }
         let mut image = Vec::new();
         std::fs::File::open(path)
@@ -144,6 +171,17 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             e.valid_up_to()
         )
     })?;
+    if format {
+        let bom = source.starts_with('\u{feff}');
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let formatted = parser::format::document(source, collections, "    ")
+            .map_err(|e| e.render(path, source))?;
+        if bom {
+            print!("\u{feff}")
+        }
+        print!("{formatted}");
+        return Ok(());
+    }
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
     let typed = (if collections {
         compile_profile(source, true)

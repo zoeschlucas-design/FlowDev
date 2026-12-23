@@ -122,6 +122,11 @@ test(
     assert.equal((await update("If true"))[0].code, "F1003");
     assert.equal((await update('Say 1 plus "bad"'))[0].code, "F2001");
     assert.deepEqual(await update("Say 1"), []);
+    assert.deepEqual(await update('PRINT "Keep # Print"'), []);
+    const rewritten = await request("formatting", {
+      options: { tabSize: 2, insertSpaces: true },
+    });
+    assert.equal(rewritten[0].newText, 'Say "Keep # Print"');
     await conn.sendRequest("shutdown");
     await conn.sendNotification("exit");
   },

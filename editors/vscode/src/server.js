@@ -267,28 +267,37 @@ connection.onFoldingRanges(({ textDocument: { uri } }) => {
   return folds;
 });
 connection.onDocumentFormatting(({ textDocument: { uri }, options }) => {
-  const { rows, ops, diagnostics } = analyze(uri);
+  const { rows, diagnostics } = analyze(uri);
   if (diagnostics.length) return [];
-  const unit = options.insertSpaces
-    ? " ".repeat(Math.min(options.tabSize, 16))
-    : "\t";
-  let depth = 0;
+  const text = documents.get(uri).getText();
+  const width = options.insertSpaces
+    ? Math.max(1, Math.min(options.tabSize, 16))
+    : 0;
+  const output = invoke(
+    ["--format-stdin", String(Buffer.byteLength(text)), String(width)],
+    text,
+  );
+  if (output === null) return [];
+  const formatted = output.split(/\r?\n/);
+  if (formatted.length !== rows.length) return [];
   const edits = [];
   rows.forEach((row, line) => {
-    const op = ops.get(line),
-      branch = op === "else" || op === "elseif";
-    if (closes.has(op) || branch) depth = Math.max(0, depth - 1);
-    const old = row.match(/^[ \t]*/)[0],
-      newText = row.trim() ? unit.repeat(depth) : "";
-    if (old !== newText)
-      edits.push({
-        range: {
-          start: { line, character: 0 },
-          end: { line, character: old.length },
-        },
-        newText,
-      });
-    if (opens.has(op) || branch) depth++;
+    const replacement = formatted[line];
+    if (replacement === row) return;
+    const indentationOnly = row.trimStart() === replacement.trimStart();
+    const end = indentationOnly
+      ? row.length - row.trimStart().length
+      : row.length;
+    const newText = indentationOnly
+      ? replacement.slice(
+          0,
+          replacement.length - replacement.trimStart().length,
+        )
+      : replacement;
+    edits.push({
+      range: { start: { line, character: 0 }, end: { line, character: end } },
+      newText,
+    });
   });
   return edits;
 });

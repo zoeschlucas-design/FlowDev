@@ -4,14 +4,14 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 23 of 50 checkpoints · 46% · ███████████▌░░░░░░░░░░░░░
+**Broad roadmap** · 24 of 50 checkpoints · 48% · ████████████░░░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
 | Area | Demonstrated | Still to prove | Points |
 |---|---|---|---|
 | Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F30 | Full language audit and release gates | 4/5 |
-| Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution | Interactive debugging, full canonical formatting | 3/5 |
+| Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution, canonical formatting | Interactive debugging | 4/5 |
 | SDK | Linux install and examples, Windows setup and PATH | macOS install, signed distribution, reproducible clean-machine installation across targets | 2/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange | Stable format compatibility | 4/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
@@ -46,7 +46,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | CLI and diagnostics | Verified | P0 | Linux examples and negative cases. One error at a time. |
 | VS Code highlighting, snippets, indentation, folding | Tested | P0 | TextMate and configuration in editors/vscode. Desktop smoke test on Linux. |
 | Compiler-backed LSP | Verified | P0 | stdio and IPC tests, hover, completion, definition, references, rename, diagnostics. Single document. |
-| Formatting | Tested | P1 | Indentation only. Canonical vocabulary formatting remains planned. |
+| Formatting | Tested | P1 | Compiler-backed canonical formatting with normalized program comparison. CLI, LSP and Linux desktop verified. |
 | Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
 | DAP | Tested | P1 | Launch and exit messages. Stepping, variables, stack and breakpoint support need runtime hooks. |
 | Portable SDK and CI | In development | P0 | Native Ubuntu and Windows jobs passed for the initial SDK. macOS and later revisions require separate checks. |

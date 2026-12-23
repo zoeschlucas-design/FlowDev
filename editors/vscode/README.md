@@ -19,7 +19,7 @@ Repeat three times
 End repeat
 ```
 
-Use the play button to save and run. Type `repeat` or `define` and choose a snippet. Use **Format Document** for block indentation, F12 for definition, Shift+F12 for references and F2 for rename. The compiler checks unsaved text after a short pause. It reports the first error without running the file. Navigation is document-local and uses the first occurrence of a variable in its scope. Rename checks the proposed program and rejects conflicts. Formatting and rename require a clean check.
+Use the play button to save and run. Type `repeat` or `define` and choose a snippet. Use **Format Document** for canonical vocabulary and block indentation, F12 for definition, Shift+F12 for references and F2 for rename. The compiler checks unsaved text after a short pause. It reports the first error without running the file. Navigation is document-local and uses the first occurrence of a variable in its scope. Rename checks the proposed program and rejects conflicts. Formatting and rename require a clean check.
 
 **Run and Debug → Flow (launch only)** uses the integrated terminal. The inline debug adapter handles launch, termination and exit events. Breakpoints remain unverified. Pausing, stepping, variables and stack inspection require future runtime hooks.
 

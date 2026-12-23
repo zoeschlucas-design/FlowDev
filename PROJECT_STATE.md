@@ -86,3 +86,9 @@ Linux release medians from sdk/benchmark-native.py (11 launches including proces
 The Windows runner passed the standalone execution suite on c7741e7 (job 158099114534), including launch with empty PATH after source removal. Ubuntu passed job 158099115180. Both compilers also cross-build the other executable format. src/native/optimize.rs adds a three-register expression allocator with spill fallback and checked constant folding. src/lib.rs supports a trailing --no-opt. tests/native.rs compares both variants with interpreted execution, including deep expressions, arithmetic overflow and step limits. Scope is limited to docs/NATIVE.md. Windows testing of the optimization patch is pending.
 
 Local x64 Linux medians from sdk/benchmark-native.py were source 14.386 ms, FlowB 20.522 ms, unoptimized standalone 0.772 ms and optimized 0.612 ms (11 launches, 100,000 increments). The optimized image grew from 1,052 to 1,056 bytes. Four additional scoped checkpoints (register allocation, optimization equivalence on the test corpus, second native ABI and cross-compilation) bring the coverage tally to 23/50, not a claim of complete native support.
+
+## Canonical formatting
+
+src/parser/format.rs uses the compiler's vocabulary and token boundaries. src/bytecode.rs provides a position-independent comparison for the typed instructions before and after formatting. src/lib.rs supplies CLI and stdin entry points. The VS Code server uses the same implementation. Tests cover idempotence, Unicode, comments, aliases, lists, BOM and CRLF, and confirm that source files remain untouched.
+
+Linux debug and release runs each passed 86 Rust tests. Four editor integration tests passed. The real VS Code host returned minimal edits, so the smoke test reconstructs the document before asserting its final contents. Formatting, navigation and terminal execution passed in that host. The roadmap now counts 24/50 checkpoints. Interactive debugging remains open.

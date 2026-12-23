@@ -22,7 +22,7 @@ const OPS: [Op; 14] = [
     Op::Divide,
 ];
 pub const MAX: usize = 32 * 1024 * 1024;
-struct Writer(Vec<u8>);
+struct Writer(Vec<u8>, bool);
 impl Writer {
     fn byte(&mut self, n: u8) {
         self.0.push(n)
@@ -35,6 +35,9 @@ impl Writer {
         self.0.extend(s.as_bytes())
     }
     fn pos(&mut self, p: Pos) {
+        if !self.1 {
+            return;
+        }
         self.count(p.line);
         self.count(p.col)
     }
@@ -167,8 +170,14 @@ impl Writer {
     }
 }
 pub fn encode(typed: check::Typed) -> Vec<u8> {
+    serialize(typed, true)
+}
+pub fn normalized(typed: check::Typed) -> Vec<u8> {
+    serialize(typed, false)
+}
+fn serialize(typed: check::Typed, positions: bool) -> Vec<u8> {
     let prog = typed.into_program();
-    let mut w = Writer(MAGIC.to_vec());
+    let mut w = Writer(MAGIC.to_vec(), positions);
     w.count(prog.order.len());
     for n in &prog.order {
         let d = &prog.defs[n];

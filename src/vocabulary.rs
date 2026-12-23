@@ -1,6 +1,7 @@
 use super::*;
 use std::{collections::HashSet, sync::OnceLock};
 pub struct Registry {
+    pub preferred: HashMap<&'static str, &'static str>,
     pub index: HashMap<&'static str, Vec<(&'static str, &'static str)>>,
     pub reserved: HashSet<&'static str>,
     pub numbers: HashMap<String, i64>,
@@ -11,6 +12,7 @@ pub fn registry() -> &'static Registry {
 }
 fn build() -> Registry {
     let mut v = Registry {
+        preferred: HashMap::new(),
         index: HashMap::new(),
         reserved: HashSet::new(),
         numbers: HashMap::new(),
@@ -18,6 +20,7 @@ fn build() -> Registry {
     for row in include_str!("../vocabulary/fsv.tsv").lines().skip(1) {
         let f: Vec<_> = row.split('\t').collect();
         assert_eq!(f.len(), 6);
+        v.preferred.insert(f[0], f[1]);
         for phrase in std::iter::once(f[1]).chain(f[2].split('|').filter(|s| !s.is_empty())) {
             v.reserved.extend(phrase.split_whitespace());
             if f[0] == "set" && phrase == "is" {

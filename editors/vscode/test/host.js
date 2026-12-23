@@ -25,6 +25,21 @@ exports.run = async () => {
     if (i === 29) assert.fail("No definition from Flow LSP");
     await new Promise((r) => setTimeout(r, 200));
   }
+  const edits = await vscode.commands.executeCommand(
+    "vscode.executeFormatDocumentProvider",
+    uri,
+    { tabSize: 4, insertSpaces: true },
+  );
+  let formatted = doc.getText();
+  for (const edit of edits.sort(
+    (a, b) => doc.offsetAt(b.range.start) - doc.offsetAt(a.range.start),
+  )) {
+    formatted =
+      formatted.slice(0, doc.offsetAt(edit.range.start)) +
+      edit.newText +
+      formatted.slice(doc.offsetAt(edit.range.end));
+  }
+  assert.equal(formatted.split(/\r?\n/)[1], "Add ten to account balance");
   const exit = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("No terminal exit")), 15000);
     const sub = vscode.tasks.onDidEndTaskProcess((e) => {

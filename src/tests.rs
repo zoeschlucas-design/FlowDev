@@ -264,3 +264,32 @@ fn list_benchmark() {
     samples.sort();
     println!("100000 list appends median {:?}", samples[5]);
 }
+
+#[test]
+fn canonical_output_is_idempotent() {
+    let input="LET Total Pay BE 2. # keep\r\nIncrement Total Pay by three times 2\r\nProvided that TOTAL PAY is no less than 1\r\n  # Note\r\nshow \"Print # . 🌿\" FOLLOWED BY TOTAL PAY\r\nELSE IF false\r\nHalt\r\nElse\r\nReduce Total Pay by one\r\nEND IF";
+    let expected="Set Total Pay to 2. # keep\r\nAdd three multiplied by 2 to Total Pay\r\nIf TOTAL PAY is at least 1\r\n    # Note\r\n    Say \"Print # . 🌿\" followed by TOTAL PAY\r\nOtherwise if false\r\n    End program\r\nOtherwise\r\n    Subtract one from Total Pay\r\nEnd if";
+    let out = parser::format::document(input, false, "    ").unwrap();
+    assert_eq!(out, expected);
+    assert_eq!(parser::format::document(&out, false, "    ").unwrap(), out)
+}
+
+#[test]
+fn canonical_statement_forms() {
+    for src in [
+        "Declare greet with who as text\nPrint who\nGive back\nEnd definition\nPerform greet with \"a\"",
+        "Loop 2 times 2 times\nContinue\nBreak\nEnd repeat",
+        "Make age equal to 2\nAssign age added to 3 to age\nage is age minus one",
+        "Prompt \"🌿?\" and save the answer as age as a whole number\nSay age is the same as 3",
+        "Assign 1 is equal to 2 to flag\nSay flag\nSay 1 does not equal 2",
+        "Set list to 1\nSet item to list\nSet append to item\nSay append",
+        include_str!("../examples/balance.flow"),
+        include_str!("../examples/functions.flow"),
+    ]{
+        let out=parser::format::document(src,false,"\t").unwrap();
+        assert_eq!(parser::format::document(&out,false,"\t").unwrap(),out)
+    }
+    let src = include_str!("../profiles/collections/names.flow");
+    assert_eq!(parser::format::document(src, true, "  ").unwrap(), src);
+    assert!(parser::format::document("Say missing", false, " ").is_err());
+}

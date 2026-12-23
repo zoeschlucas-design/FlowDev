@@ -1,1 +1,1 @@
-Flow v0.1-dev | Offline compiler, FlowVM, VS Code, FlowPkg and standalone x86-64 preview.
+Flow v0.1-dev | Compiler-backed formatting, FlowVM, offline SDK, VS Code tools and x86-64 preview.

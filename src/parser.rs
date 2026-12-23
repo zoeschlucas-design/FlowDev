@@ -1,3 +1,4 @@
+pub mod format;
 use super::*;
 use lexer::Token;
 use vocabulary::registry;

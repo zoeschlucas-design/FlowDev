@@ -654,3 +654,19 @@ fn linux_reference_images_execute_and_rebuild_identically() {
         fs::remove_file(image).unwrap();
     }
 }
+
+#[test]
+fn format_does_not_execute_or_overwrite() {
+    let file = std::env::temp_dir().join(format!("flow-format-{}.flow", std::process::id()));
+    let src = "\u{feff}DISPLAY 1 divided by 0.\r\n";
+    fs::write(&file, src).unwrap();
+    let r = Command::new(FLOW)
+        .arg("format")
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(r.status.success() && r.stderr.is_empty());
+    assert_eq!(r.stdout, "\u{feff}Say 1 divided by 0.\r\n".as_bytes());
+    assert_eq!(fs::read_to_string(&file).unwrap(), src);
+    fs::remove_file(file).unwrap()
+}
