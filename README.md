@@ -102,3 +102,7 @@ Open a saved program in [VS Code](editors/vscode/README.md), set a breakpoint on
 Run `flow wasm examples/balance.flow -o balance.wasm`. Open [the offline runner](sdk/wasm-runner.html) in a browser and select the file. The [WebAssembly guide](docs/WASM.md) describes the supported subset, resource limits and host interface.
 
 The SDK includes a [package version selector written in Flow](docs/PACKAGES.md#check-a-candidate-set-in-flow). Run `flow tools/select-version.flow` to check candidates offline.
+
+## Reusable Flow libraries
+
+Try `flow compose stdlib/demos/trajectory.flow stdlib/FlowPhysics.flow -o trajectory.flow`, then `flow trajectory.flow`. See the [source library guide](stdlib/README.md) for bounds checking, statistics and motion calculations.

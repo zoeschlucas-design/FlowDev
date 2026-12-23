@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 mod bytecode;
 mod check;
+mod compose;
 mod editor;
 mod lexer;
 mod native;
@@ -32,6 +33,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     } else {
         false
     };
+    if !runtime_only && args.first().is_some_and(|s| s == "compose") {
+        return compose::run(&args[1..], collections);
+    }
     if !runtime_only && args.first().is_some_and(|s| s == "--editor") {
         let size = args
             .get(1)
@@ -156,25 +160,8 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         return runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
             .map_err(|e| e.render(path, ""));
     }
-    const MAX_SOURCE: u64 = 8 * 1024 * 1024;
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|f| f.take(MAX_SOURCE + 1).read_to_end(&mut bytes))
-        .map_err(|e| format!("{path}: {e}"))?;
-    if bytes.len() as u64 > MAX_SOURCE {
-        return Err(format!("Flow error F3008 — Source exceeds 8 MiB in {path}"));
-    }
-    let source = std::str::from_utf8(&bytes).map_err(|e| {
-        let prefix = std::str::from_utf8(&bytes[..e.valid_up_to()])
-            .unwrap()
-            .trim_start_matches('\u{feff}');
-        let line = prefix.bytes().filter(|&c| c == b'\n').count() + 1;
-        let col = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
-        format!(
-            "Flow error F1001 — Invalid UTF-8 at byte {}\n{path}:{line}:{col}",
-            e.valid_up_to()
-        )
-    })?;
+    let source_text = read_source(path)?;
+    let source = source_text.as_str();
     if format {
         let bom = source.starts_with('\u{feff}');
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
@@ -243,3 +230,27 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
 }
 #[cfg(test)]
 mod tests;
+
+const MAX_SOURCE: u64 = 8 * 1024 * 1024;
+fn read_source(path: &str) -> Result<String, String> {
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(MAX_SOURCE + 1).read_to_end(&mut bytes))
+        .map_err(|e| format!("{path}: {e}"))?;
+    if bytes.len() as u64 > MAX_SOURCE {
+        return Err(format!("Flow error F3008 — Source exceeds 8 MiB in {path}"));
+    }
+    let source = String::from_utf8(bytes).map_err(|e| {
+        let offset = e.utf8_error().valid_up_to();
+        let prefix = std::str::from_utf8(&e.as_bytes()[..offset])
+            .unwrap()
+            .trim_start_matches('\u{feff}');
+        let line = prefix.bytes().filter(|&c| c == b'\n').count() + 1;
+        let col = prefix.rsplit('\n').next().unwrap().chars().count() + 1;
+        format!(
+            "Flow error F1001 — Invalid UTF-8 at byte {}\n{path}:{line}:{col}",
+            offset
+        )
+    })?;
+    Ok(source)
+}

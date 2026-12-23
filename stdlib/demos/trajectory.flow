@@ -1,0 +1,9 @@
+# Sample a falling object once per second. Positive height points upwards.
+Set elapsed to 0
+Repeat 4 times
+    Set height to result of physics position with (50, 0, -9.81, elapsed)
+    Set velocity to result of physics velocity with (0, -9.81, elapsed)
+    Set energy to result of physics kinetic energy with (2, velocity)
+    Say elapsed followed by " s: " followed by height followed by " m, " followed by velocity followed by " m/s, " followed by energy followed by " J"
+    Increment elapsed by 1
+End repeat

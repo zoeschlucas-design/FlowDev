@@ -29,6 +29,7 @@ for name in ["flow", "flowvm", "flowpkg"]:
     dest.chmod(0o755)
 for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "docs/PACKAGES.md", "docs/NATIVE.md", "docs/WASM.md", "sdk/wasm-runner.html", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
     shutil.copy2(root / name, stage)
+shutil.copytree(root / "stdlib", stage / "stdlib")
 shutil.copytree(root / "examples", stage / "examples")
 (stage / "tools").mkdir()
 shutil.copy2(root / "tools/select-version.flow", stage / "tools")

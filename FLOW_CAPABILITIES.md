@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 29 of 50 checkpoints · 58% · ██████████████▌░░░░░░░░░░
+**Broad roadmap** · 31 of 50 checkpoints · 62% · ███████████████▌░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -15,7 +15,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | SDK | Linux install and examples, Windows setup and PATH, macOS install | Signed distribution, reproducible clean-machine installation across targets | 3/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange, stable 0.1 format compatibility | Keep checking new producers | 5/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
-| Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
+| Packages and libraries | Local dependency resolution, store-free locked rebuilds, reusable FlowCore library, statistics and physics integration | Capability-controlled host libraries | 4/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
 | Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
 | Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
@@ -94,12 +94,12 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 
 ## Modular standard library map
 
-All names here designate intended packages. Existing primitives stay in the compiler until a stable interface permits reuse. A library row never claims an importable module merely because a related primitive exists. Prefer implementations in Flow and narrow native bindings for platform operations.
+Tested source libraries are distributed in stdlib and combined explicitly with flow compose. Package imports remain a proposal. Existing primitives stay in the compiler until a stable interface permits reuse. A library row never claims an importable module merely because a related primitive exists. Prefer implementations in Flow and narrow native bindings for platform operations.
 
 | Library | State | Priority | Intended responsibilities and dependencies |
 |---|---|---|---|
-| FlowCore | Planned | P1 | Reuse existing value types and control semantics. Requires module exports. |
-| FlowMath | Planned | P1 | Checked arithmetic already exists. Add approved rounding, statistics and numerical functions. |
+| FlowCore | Tested | P1 | Whole-number minimum, maximum, clamp and membership. Used by FlowMath and gauge demo. |
+| FlowMath | Tested | P1 | Exact list total, mean and spread via FlowCore and the collections profile. No rounding. |
 | FlowText | Planned | P1 | Extend immutable text and display with Unicode-aware operations and parsing. |
 | FlowData | Planned | P1 | Reuse typed lists, add records, collections, schemas and serialization. |
 | FlowIO | Planned | P1 | Reuse text streams. Add bounded bytes and permission-scoped files and storage. |
@@ -111,7 +111,7 @@ All names here designate intended packages. Existing primitives stay in the comp
 | FlowUI | Planned | P2 | Accessible event-driven desktop and mobile interfaces with platform adapters. |
 | FlowGraphics | Planned | P2 | Rendering, images and device resources over FlowCompute and platform surfaces. |
 | FlowGame | Planned | P3 | Interactive loops using FlowTime, FlowGraphics, FlowAudio and FlowPhysics. |
-| FlowPhysics | Planned | P3 | Reproducible simulation and collision primitives over FlowMath. |
+| FlowPhysics | Tested | P3 | Decimal constant-acceleration motion and kinetic energy. No unit system or collision handling. |
 | FlowAudio | Planned | P3 | Bounded buffers, device timing and sample processing. |
 | FlowMedia | Planned | P3 | Editing and codecs sharing audio, graphics and storage primitives. |
 | FlowAI | Planned | P3 | Optional applications using tensors and FlowCompute. No compiler or runtime dependency. |

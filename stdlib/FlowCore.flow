@@ -1,0 +1,26 @@
+# Whole-number bounds. Equal endpoints are valid.
+Define core minimum with left value as whole number and right value as whole number returning whole number
+    If left value is below right value
+        Return left value
+    End if
+    Return right value
+End definition
+
+Define core maximum with left value as whole number and right value as whole number returning whole number
+    If left value is greater than right value
+        Return left value
+    End if
+    Return right value
+End definition
+
+# Endpoints may arrive in either order.
+Define core clamp with sample as whole number and edge alpha as whole number and edge beta as whole number returning whole number
+    Set lower bound to result of core minimum with (edge alpha, edge beta)
+    Set upper bound to result of core maximum with (edge alpha, edge beta)
+    Set raised to result of core maximum with (sample, lower bound)
+    Return result of core minimum with (raised, upper bound)
+End definition
+
+Define core contains with sample as whole number and edge alpha as whole number and edge beta as whole number returning boolean
+    Return sample is result of core clamp with (sample, edge alpha, edge beta)
+End definition

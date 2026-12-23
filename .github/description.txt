@@ -1,1 +1,1 @@
-Flow v0.1-dev | FlowB 0.1 compatibility checks, Flow-written package tool, WebAssembly and native x64 previews.
+Flow v0.1-dev | FlowCore, FlowMath and FlowPhysics source libraries, FlowB compatibility and offline SDK.

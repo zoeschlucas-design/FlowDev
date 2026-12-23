@@ -1,0 +1,4 @@
+Set readings to list of whole number (7, -2, 9, 4)
+Say result of math total with (readings)
+Say result of math mean with (readings)
+Say result of math spread with (readings)

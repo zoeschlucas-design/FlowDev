@@ -41,6 +41,20 @@ def verify_archive(bundle):
             return subprocess.run([executable, *args], cwd=work, env=env, check=True,
                                   capture_output=True, input=stdin, timeout=15).stdout
 
+        lib = sdk / "stdlib"
+        for demo, sources, flags, expected in [
+            ("gauge", ["FlowCore"], [], b"false\n100\n"),
+            ("statistics", ["FlowCore", "FlowMath"], ["--collections"], b"18\n4.5\n11\n"),
+            ("trajectory", ["FlowPhysics"], [], b"3 s: 5.855 m, -29.43 m/s, 866.1249 J\n"),
+        ]:
+            source = demo + ".flow"
+            run("flow", *flags, "compose", lib / "demos" / source,
+                *(lib / (name + ".flow") for name in sources), "-o", source)
+            run("flow", *flags, "build", source)
+            actual = run("flowvm", demo + ".flowb")
+            if actual != run("flow", *flags, source) or not actual.endswith(expected):
+                raise RuntimeError("Library mismatch in " + demo)
+
         run("flow", "build", sdk / "tools/select-version.flow", "-o", "select.flowb")
         selection = run("flowvm", "select.flowb", stdin=b"true\n1\n0\n0\n2\n2\n0\n0\n1\n0\n0\n")
         if selection.splitlines()[-1] != b"Selected 1.0.0":

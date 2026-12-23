@@ -1,0 +1,16 @@
+# Constant acceleration in one dimension. All units must be consistent.
+Define physics velocity with initial speed as decimal and acceleration as decimal and elapsed as decimal returning decimal
+    Return initial speed plus acceleration times elapsed
+End definition
+
+Define physics displacement with initial speed as decimal and acceleration as decimal and elapsed as decimal returning decimal
+    Return initial speed times elapsed plus (acceleration times elapsed times elapsed) divided by 2
+End definition
+
+Define physics position with origin as decimal and initial speed as decimal and acceleration as decimal and elapsed as decimal returning decimal
+    Return origin plus result of physics displacement with (initial speed, acceleration, elapsed)
+End definition
+
+Define physics kinetic energy with mass as decimal and speed as decimal returning decimal
+    Return mass times speed times speed divided by 2
+End definition
