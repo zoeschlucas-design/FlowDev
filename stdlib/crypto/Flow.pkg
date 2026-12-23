@@ -1,0 +1,3 @@
+# name: crypto
+# version: 1.0.0
+# description: Pure-Flow Adler-32, FNV-1a 32-bit, CRC-32, hex encoding, and constant-time comparison

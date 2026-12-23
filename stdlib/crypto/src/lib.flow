@@ -1,0 +1,258 @@
+# Flow Standard Library: crypto (1.0.0)
+Export adler32
+Export fnv1a
+Export crc32
+Export hex octet
+Export hex u32
+Export hex encode
+Export const time eq
+
+Define c div with val as whole number and divisor as whole number returning whole number
+    If divisor is at most 0
+        Return 0
+    End if
+    If val is below divisor
+        Return 0
+    End if
+    Set quot to 0
+    Set r to val
+    Set steps to list of whole number ()
+    Set bits to list of whole number ()
+    Set step to divisor
+    Set bit to 1
+    While step is at most r
+        Append step to steps
+        Append bit to bits
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than r
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    Set idx to length of steps
+    While idx is greater than 0
+        Set cur to item idx of steps
+        If r is at least cur
+            Decrease r by cur
+            Increase quot by item idx of bits
+        End if
+        Decrease idx by 1
+    End while
+    Return quot
+End definition
+
+Define c rem with val as whole number and divisor as whole number returning whole number
+    Set q to result of c div with (val, divisor)
+    Return val minus (q multiplied by divisor)
+End definition
+
+Define c u32 with n as whole number returning whole number
+    Set m to 4294967296
+    If n is below 0
+        Set q to result of c div with (0 minus n, m)
+        Set r to n plus ((q plus 1) multiplied by m)
+        Return result of c rem with (r, m)
+    End if
+    If n is at least m
+        Return result of c rem with (n, m)
+    End if
+    Return n
+End definition
+
+Define c xor8 with x as whole number and y as whole number returning whole number
+    Set res to 0
+    Set p to 1
+    Set vx to x
+    Set vy to y
+    Set bit to 0
+    While bit is below 8
+        Set hx to result of c div with (vx, 2)
+        Set bx to vx minus (hx multiplied by 2)
+        Set hy to result of c div with (vy, 2)
+        Set bity to vy minus (hy multiplied by 2)
+        If bx is not bity
+            Increase res by p
+        End if
+        Set vx to hx
+        Set vy to hy
+        Set p to p multiplied by 2
+        Increase bit by 1
+    End while
+    Return res
+End definition
+
+Define c xor32 with x as whole number and y as whole number returning whole number
+    Set res to 0
+    Set p to 1
+    Set vx to result of c u32 with (x)
+    Set vy to result of c u32 with (y)
+    Set k to 0
+    While k is below 4
+        Set qx to result of c div with (vx, 256)
+        Set bx to vx minus (qx multiplied by 256)
+        Set qy to result of c div with (vy, 256)
+        Set bity to vy minus (qy multiplied by 256)
+        Set xr to result of c xor8 with (bx, bity)
+        Increase res by xr multiplied by p
+        Set vx to qx
+        Set vy to qy
+        Set p to p multiplied by 256
+        Increase k by 1
+    End while
+    Return res
+End definition
+
+Define c hex nibble with d as whole number returning text
+    If d is 0
+        Return "0"
+    End if
+    If d is 1
+        Return "1"
+    End if
+    If d is 2
+        Return "2"
+    End if
+    If d is 3
+        Return "3"
+    End if
+    If d is 4
+        Return "4"
+    End if
+    If d is 5
+        Return "5"
+    End if
+    If d is 6
+        Return "6"
+    End if
+    If d is 7
+        Return "7"
+    End if
+    If d is 8
+        Return "8"
+    End if
+    If d is 9
+        Return "9"
+    End if
+    If d is 10
+        Return "a"
+    End if
+    If d is 11
+        Return "b"
+    End if
+    If d is 12
+        Return "c"
+    End if
+    If d is 13
+        Return "d"
+    End if
+    If d is 14
+        Return "e"
+    End if
+    Return "f"
+End definition
+
+Define hex octet with b as whole number returning text
+    Set clamped to result of c rem with (b, 256)
+    Set hi to result of c div with (clamped, 16)
+    Set lo to clamped minus (hi multiplied by 16)
+    Return result of c hex nibble with (hi) followed by result of c hex nibble with (lo)
+End definition
+
+Define hex u32 with v as whole number returning text
+    Set x to result of c u32 with (v)
+    Set b3 to result of c div with (x, 16777216)
+    Set r3 to x minus (b3 multiplied by 16777216)
+    Set b2 to result of c div with (r3, 65536)
+    Set r2 to r3 minus (b2 multiplied by 65536)
+    Set b1 to result of c div with (r2, 256)
+    Set b0 to r2 minus (b1 multiplied by 256)
+    Return result of hex octet with (b3) followed by result of hex octet with (b2) followed by result of hex octet with (b1) followed by result of hex octet with (b0)
+End definition
+
+Define hex encode with s as text returning text
+    Set total to length of s
+    Set out to ""
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        Set out to out followed by result of hex octet with (b)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define adler32 with s as text returning whole number
+    Set s1 to 1
+    Set s2 to 0
+    Set total to length of s
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        Set s1 to result of c rem with (s1 plus b, 65521)
+        Set s2 to result of c rem with (s2 plus s1, 65521)
+        Increase i by 1
+    End while
+    Return (s2 multiplied by 65536) plus s1
+End definition
+
+Define fnv1a with s as text returning whole number
+    Set h to 2166136261
+    Set total to length of s
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        Set h to result of c xor32 with (h, b)
+        Set h to result of c u32 with (h multiplied by 16777619)
+        Increase i by 1
+    End while
+    Return h
+End definition
+
+Define crc32 with s as text returning whole number
+    Set crc to 4294967295
+    Set total to length of s
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        Set crc to result of c xor32 with (crc, b)
+        Set bit to 0
+        While bit is below 8
+            Set half to result of c div with (crc, 2)
+            Set lsb to crc minus (half multiplied by 2)
+            If lsb is 1
+                Set crc to result of c xor32 with (half, 3988292384)
+            Otherwise
+                Set crc to half
+            End if
+            Increase bit by 1
+        End while
+        Increase i by 1
+    End while
+    Return result of c xor32 with (crc, 4294967295)
+End definition
+
+Define const time eq with lhs as text and rhs as text returning boolean
+    Set lenl to length of lhs
+    Set lenr to length of rhs
+    Set diff to 0
+    If lenl is not lenr
+        Set diff to 1
+    End if
+    Set limit to lenl
+    If lenr is below limit
+        Set limit to lenr
+    End if
+    Set i to 1
+    While i is at most limit
+        Set bl to byte i of lhs
+        Set br to byte i of rhs
+        Set x to result of c xor8 with (bl, br)
+        Increase diff by x
+        Increase i by 1
+    End while
+    Return diff is 0
+End definition

@@ -1,0 +1,638 @@
+# Flow Standard Library: http (1.0.0)
+Export status phrase
+Export format request
+Export format response
+Export url encode
+Export url decode
+Export query lookup
+
+Define h chr with b as whole number returning text
+    If b is 9
+        Return "\t"
+    End if
+    If b is 10
+        Return "\n"
+    End if
+    If b is 13
+        Return "\r"
+    End if
+    If b is below 32
+        Return ""
+    End if
+    If b is greater than 126
+        Return ""
+    End if
+    If b is at most 79
+        If b is at most 55
+            If b is at most 43
+                If b is at most 37
+                    If b is at most 34
+                        If b is at most 33
+                            If b is at most 32
+                                Return " "
+                            Otherwise
+                                Return "!"
+                            End if
+                        Otherwise
+                            Return "\""
+                        End if
+                    Otherwise
+                        If b is at most 36
+                            If b is at most 35
+                                Return "#"
+                            Otherwise
+                                Return "$"
+                            End if
+                        Otherwise
+                            Return "%"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 40
+                        If b is at most 39
+                            If b is at most 38
+                                Return "&"
+                            Otherwise
+                                Return "'"
+                            End if
+                        Otherwise
+                            Return "("
+                        End if
+                    Otherwise
+                        If b is at most 42
+                            If b is at most 41
+                                Return ")"
+                            Otherwise
+                                Return "*"
+                            End if
+                        Otherwise
+                            Return "+"
+                        End if
+                    End if
+                End if
+            Otherwise
+                If b is at most 49
+                    If b is at most 46
+                        If b is at most 45
+                            If b is at most 44
+                                Return ","
+                            Otherwise
+                                Return "-"
+                            End if
+                        Otherwise
+                            Return "."
+                        End if
+                    Otherwise
+                        If b is at most 48
+                            If b is at most 47
+                                Return "/"
+                            Otherwise
+                                Return "0"
+                            End if
+                        Otherwise
+                            Return "1"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 52
+                        If b is at most 51
+                            If b is at most 50
+                                Return "2"
+                            Otherwise
+                                Return "3"
+                            End if
+                        Otherwise
+                            Return "4"
+                        End if
+                    Otherwise
+                        If b is at most 54
+                            If b is at most 53
+                                Return "5"
+                            Otherwise
+                                Return "6"
+                            End if
+                        Otherwise
+                            Return "7"
+                        End if
+                    End if
+                End if
+            End if
+        Otherwise
+            If b is at most 67
+                If b is at most 61
+                    If b is at most 58
+                        If b is at most 57
+                            If b is at most 56
+                                Return "8"
+                            Otherwise
+                                Return "9"
+                            End if
+                        Otherwise
+                            Return ":"
+                        End if
+                    Otherwise
+                        If b is at most 60
+                            If b is at most 59
+                                Return ";"
+                            Otherwise
+                                Return "<"
+                            End if
+                        Otherwise
+                            Return "="
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 64
+                        If b is at most 63
+                            If b is at most 62
+                                Return ">"
+                            Otherwise
+                                Return "?"
+                            End if
+                        Otherwise
+                            Return "@"
+                        End if
+                    Otherwise
+                        If b is at most 66
+                            If b is at most 65
+                                Return "A"
+                            Otherwise
+                                Return "B"
+                            End if
+                        Otherwise
+                            Return "C"
+                        End if
+                    End if
+                End if
+            Otherwise
+                If b is at most 73
+                    If b is at most 70
+                        If b is at most 69
+                            If b is at most 68
+                                Return "D"
+                            Otherwise
+                                Return "E"
+                            End if
+                        Otherwise
+                            Return "F"
+                        End if
+                    Otherwise
+                        If b is at most 72
+                            If b is at most 71
+                                Return "G"
+                            Otherwise
+                                Return "H"
+                            End if
+                        Otherwise
+                            Return "I"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 76
+                        If b is at most 75
+                            If b is at most 74
+                                Return "J"
+                            Otherwise
+                                Return "K"
+                            End if
+                        Otherwise
+                            Return "L"
+                        End if
+                    Otherwise
+                        If b is at most 78
+                            If b is at most 77
+                                Return "M"
+                            Otherwise
+                                Return "N"
+                            End if
+                        Otherwise
+                            Return "O"
+                        End if
+                    End if
+                End if
+            End if
+        End if
+    Otherwise
+        If b is at most 103
+            If b is at most 91
+                If b is at most 85
+                    If b is at most 82
+                        If b is at most 81
+                            If b is at most 80
+                                Return "P"
+                            Otherwise
+                                Return "Q"
+                            End if
+                        Otherwise
+                            Return "R"
+                        End if
+                    Otherwise
+                        If b is at most 84
+                            If b is at most 83
+                                Return "S"
+                            Otherwise
+                                Return "T"
+                            End if
+                        Otherwise
+                            Return "U"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 88
+                        If b is at most 87
+                            If b is at most 86
+                                Return "V"
+                            Otherwise
+                                Return "W"
+                            End if
+                        Otherwise
+                            Return "X"
+                        End if
+                    Otherwise
+                        If b is at most 90
+                            If b is at most 89
+                                Return "Y"
+                            Otherwise
+                                Return "Z"
+                            End if
+                        Otherwise
+                            Return "["
+                        End if
+                    End if
+                End if
+            Otherwise
+                If b is at most 97
+                    If b is at most 94
+                        If b is at most 93
+                            If b is at most 92
+                                Return "\\"
+                            Otherwise
+                                Return "]"
+                            End if
+                        Otherwise
+                            Return "^"
+                        End if
+                    Otherwise
+                        If b is at most 96
+                            If b is at most 95
+                                Return "_"
+                            Otherwise
+                                Return "`"
+                            End if
+                        Otherwise
+                            Return "a"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 100
+                        If b is at most 99
+                            If b is at most 98
+                                Return "b"
+                            Otherwise
+                                Return "c"
+                            End if
+                        Otherwise
+                            Return "d"
+                        End if
+                    Otherwise
+                        If b is at most 102
+                            If b is at most 101
+                                Return "e"
+                            Otherwise
+                                Return "f"
+                            End if
+                        Otherwise
+                            Return "g"
+                        End if
+                    End if
+                End if
+            End if
+        Otherwise
+            If b is at most 115
+                If b is at most 109
+                    If b is at most 106
+                        If b is at most 105
+                            If b is at most 104
+                                Return "h"
+                            Otherwise
+                                Return "i"
+                            End if
+                        Otherwise
+                            Return "j"
+                        End if
+                    Otherwise
+                        If b is at most 108
+                            If b is at most 107
+                                Return "k"
+                            Otherwise
+                                Return "l"
+                            End if
+                        Otherwise
+                            Return "m"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 112
+                        If b is at most 111
+                            If b is at most 110
+                                Return "n"
+                            Otherwise
+                                Return "o"
+                            End if
+                        Otherwise
+                            Return "p"
+                        End if
+                    Otherwise
+                        If b is at most 114
+                            If b is at most 113
+                                Return "q"
+                            Otherwise
+                                Return "r"
+                            End if
+                        Otherwise
+                            Return "s"
+                        End if
+                    End if
+                End if
+            Otherwise
+                If b is at most 121
+                    If b is at most 118
+                        If b is at most 117
+                            If b is at most 116
+                                Return "t"
+                            Otherwise
+                                Return "u"
+                            End if
+                        Otherwise
+                            Return "v"
+                        End if
+                    Otherwise
+                        If b is at most 120
+                            If b is at most 119
+                                Return "w"
+                            Otherwise
+                                Return "x"
+                            End if
+                        Otherwise
+                            Return "y"
+                        End if
+                    End if
+                Otherwise
+                    If b is at most 124
+                        If b is at most 123
+                            If b is at most 122
+                                Return "z"
+                            Otherwise
+                                Return "{"
+                            End if
+                        Otherwise
+                            Return "|"
+                        End if
+                    Otherwise
+                        If b is at most 125
+                            Return "}"
+                        Otherwise
+                            Return "~"
+                        End if
+                    End if
+                End if
+            End if
+        End if
+    End if
+End definition
+
+Define h hex upper with d as whole number returning text
+    If d is 0
+        Return "0"
+    End if
+    If d is 1
+        Return "1"
+    End if
+    If d is 2
+        Return "2"
+    End if
+    If d is 3
+        Return "3"
+    End if
+    If d is 4
+        Return "4"
+    End if
+    If d is 5
+        Return "5"
+    End if
+    If d is 6
+        Return "6"
+    End if
+    If d is 7
+        Return "7"
+    End if
+    If d is 8
+        Return "8"
+    End if
+    If d is 9
+        Return "9"
+    End if
+    If d is 10
+        Return "A"
+    End if
+    If d is 11
+        Return "B"
+    End if
+    If d is 12
+        Return "C"
+    End if
+    If d is 13
+        Return "D"
+    End if
+    If d is 14
+        Return "E"
+    End if
+    Return "F"
+End definition
+
+Define h hex val with b as whole number returning whole number
+    If b is at least 48 and b is at most 57
+        Return b minus 48
+    End if
+    If b is at least 65 and b is at most 70
+        Return b minus 55
+    End if
+    If b is at least 97 and b is at most 102
+        Return b minus 87
+    End if
+    Return 0 minus 1
+End definition
+
+Define h div16 with n as whole number returning whole number
+    Set q to 0
+    Set r to n
+    While r is at least 16
+        Decrease r by 16
+        Increase q by 1
+    End while
+    Return q
+End definition
+
+Define h unreserved with b as whole number returning boolean
+    If b is at least 65 and b is at most 90
+        Return true
+    End if
+    If b is at least 97 and b is at most 122
+        Return true
+    End if
+    If b is at least 48 and b is at most 57
+        Return true
+    End if
+    Return b is 45 or b is 95 or b is 46 or b is 126
+End definition
+
+Define status phrase with code as whole number returning text
+    If code is 200
+        Return "OK"
+    End if
+    If code is 201
+        Return "Created"
+    End if
+    If code is 204
+        Return "No Content"
+    End if
+    If code is 301
+        Return "Moved Permanently"
+    End if
+    If code is 302
+        Return "Found"
+    End if
+    If code is 304
+        Return "Not Modified"
+    End if
+    If code is 400
+        Return "Bad Request"
+    End if
+    If code is 401
+        Return "Unauthorized"
+    End if
+    If code is 403
+        Return "Forbidden"
+    End if
+    If code is 404
+        Return "Not Found"
+    End if
+    If code is 405
+        Return "Method Not Allowed"
+    End if
+    If code is 409
+        Return "Conflict"
+    End if
+    If code is 429
+        Return "Too Many Requests"
+    End if
+    If code is 500
+        Return "Internal Server Error"
+    End if
+    If code is 502
+        Return "Bad Gateway"
+    End if
+    If code is 503
+        Return "Service Unavailable"
+    End if
+    Return "Unknown"
+End definition
+
+Define format request with verb as text and path as text and host as text and body as text returning text
+    Set blen to length of body
+    Set head to verb followed by " " followed by path followed by " HTTP/1.1\r\nHost: " followed by host followed by "\r\nContent-Length: " followed by blen followed by "\r\nConnection: close\r\n\r\n"
+    Return head followed by body
+End definition
+
+Define format response with code as whole number and media as text and body as text returning text
+    Set phrase to result of status phrase with (code)
+    Set blen to length of body
+    Set head to "HTTP/1.1 " followed by code followed by " " followed by phrase followed by "\r\nContent-Type: " followed by media followed by "\r\nContent-Length: " followed by blen followed by "\r\n\r\n"
+    Return head followed by body
+End definition
+
+Define url encode with s as text returning text
+    Set total to length of s
+    Set out to ""
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        If result of h unreserved with (b)
+            Set out to out followed by result of h chr with (b)
+        Otherwise
+            Set hi to result of h div16 with (b)
+            Set lo to b minus (hi multiplied by 16)
+            Set out to out followed by "%" followed by result of h hex upper with (hi) followed by result of h hex upper with (lo)
+        End if
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define url decode with s as text returning text
+    Set total to length of s
+    Set out to ""
+    Set i to 1
+    While i is at most total
+        Set b to byte i of s
+        If b is 43
+            Set out to out followed by " "
+            Increase i by 1
+        Otherwise if b is 37 and i plus 2 is at most total
+            Set hi to result of h hex val with (byte (i plus 1) of s)
+            Set lo to result of h hex val with (byte (i plus 2) of s)
+            If hi is at least 0 and lo is at least 0
+                Set code to (hi multiplied by 16) plus lo
+                Set out to out followed by result of h chr with (code)
+                Increase i by 3
+            Otherwise
+                Set out to out followed by "%"
+                Increase i by 1
+            End if
+        Otherwise
+            Set out to out followed by result of h chr with (b)
+            Increase i by 1
+        End if
+    End while
+    Return out
+End definition
+
+Define h slice with s as text and lo as whole number and hi as whole number returning text
+    Set out to ""
+    Set i to lo
+    While i is at most hi
+        Set b to byte i of s
+        Set out to out followed by result of h chr with (b)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define query lookup with qs as text and target as text returning text
+    Set total to length of qs
+    Set start to 1
+    If total is greater than 0 and byte 1 of qs is 63
+        Set start to 2
+    End if
+    While start is at most total
+        Set amp to start
+        While amp is at most total and byte amp of qs is not 38
+            Increase amp by 1
+        End while
+        Set seg hi to amp minus 1
+        Set eq pos to start
+        While eq pos is at most seg hi and byte eq pos of qs is not 61
+            Increase eq pos by 1
+        End while
+        If eq pos is at most seg hi
+            Set raw k to result of h slice with (qs, start, eq pos minus 1)
+            Set dec k to result of url decode with (raw k)
+            If dec k is target
+                Set raw v to result of h slice with (qs, eq pos plus 1, seg hi)
+                Return result of url decode with (raw v)
+            End if
+        End if
+        Set start to amp plus 1
+    End while
+    Return ""
+End definition

@@ -1,0 +1,118 @@
+# Flow Standard Library: time (1.0.0)
+Export ms secs
+Export secs hms
+Export leap year
+Export month days
+Export format iso date
+
+Define t div with val as whole number and divisor as whole number returning whole number
+    If divisor is at most 0
+        Return 0
+    End if
+    If val is below divisor
+        Return 0
+    End if
+    Set quot to 0
+    Set r to val
+    Set steps to list of whole number ()
+    Set bits to list of whole number ()
+    Set step to divisor
+    Set bit to 1
+    While step is at most r
+        Append step to steps
+        Append bit to bits
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than r
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    Set idx to length of steps
+    While idx is greater than 0
+        Set cur to item idx of steps
+        If r is at least cur
+            Decrease r by cur
+            Increase quot by item idx of bits
+        End if
+        Decrease idx by 1
+    End while
+    Return quot
+End definition
+
+Define t rem with val as whole number and divisor as whole number returning whole number
+    Set q to result of t div with (val, divisor)
+    Return val minus (q multiplied by divisor)
+End definition
+
+Define t pad2 with n as whole number returning text
+    If n is below 10
+        Return "0" followed by n
+    End if
+    Return "" followed by n
+End definition
+
+Define t pad4 with n as whole number returning text
+    If n is below 10
+        Return "000" followed by n
+    End if
+    If n is below 100
+        Return "00" followed by n
+    End if
+    If n is below 1000
+        Return "0" followed by n
+    End if
+    Return "" followed by n
+End definition
+
+Define ms secs with ms as whole number returning whole number
+    If ms is below 0
+        Return 0 minus result of t div with (0 minus ms, 1000)
+    End if
+    Return result of t div with (ms, 1000)
+End definition
+
+Define secs hms with total secs as whole number returning text
+    Set s to total secs
+    If s is below 0
+        Set s to 0
+    End if
+    Set hrs to result of t div with (s, 3600)
+    Set rem1 to s minus (hrs multiplied by 3600)
+    Set mins to result of t div with (rem1, 60)
+    Set secs to rem1 minus (mins multiplied by 60)
+    Return result of t pad2 with (hrs) followed by ":" followed by result of t pad2 with (mins) followed by ":" followed by result of t pad2 with (secs)
+End definition
+
+Define leap year with yr as whole number returning boolean
+    If result of t rem with (yr, 400) is 0
+        Return true
+    End if
+    If result of t rem with (yr, 100) is 0
+        Return false
+    End if
+    Return result of t rem with (yr, 4) is 0
+End definition
+
+Define month days with yr as whole number and mo as whole number returning whole number
+    If mo is 1 or mo is 3 or mo is 5 or mo is 7 or mo is 8 or mo is 10 or mo is 12
+        Return 31
+    End if
+    If mo is 4 or mo is 6 or mo is 9 or mo is 11
+        Return 30
+    End if
+    If mo is 2
+        If result of leap year with (yr)
+            Return 29
+        End if
+        Return 28
+    End if
+    Return 0
+End definition
+
+Define format iso date with yr as whole number and mo as whole number and dy as whole number returning text
+    Return result of t pad4 with (yr) followed by "-" followed by result of t pad2 with (mo) followed by "-" followed by result of t pad2 with (dy)
+End definition

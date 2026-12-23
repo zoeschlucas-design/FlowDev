@@ -12,6 +12,7 @@ mod modules;
 mod native;
 mod parallel;
 mod parser;
+pub mod pkg;
 mod repl;
 mod runtime;
 mod tasks;
