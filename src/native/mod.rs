@@ -1,14 +1,25 @@
 // Direct x86-64 backend for a closed, checked subset. No external assembler,
 // linker, interpreter or source file is required by the emitted program.
 mod calls;
+mod embedded;
 mod image;
 mod optimize;
 use super::*;
+pub use embedded::EmbeddedLimits;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Target {
     Windows,
     Linux,
+    Embedded,
+    Freestanding,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct CompileOptions {
+    pub budget: u64,
+    pub optimize: bool,
+    pub embedded: EmbeddedLimits,
 }
 
 struct Loop {
@@ -71,6 +82,13 @@ impl Emitter {
         let at = self.branch(&[0xff, 0x15]);
         self.imports.push((at, index));
     }
+    pub(super) fn frame_bytes(&self) -> i32 {
+        if self.target == Target::Embedded {
+            embedded::EMBEDDED_FRAME_BYTES as i32
+        } else {
+            2048
+        }
+    }
     fn exit(&mut self, status: u8) {
         match self.target {
             Target::Windows => {
@@ -79,6 +97,13 @@ impl Emitter {
                 self.import(2)
             }
             Target::Linux => self.emit(&[0xbf, status, 0, 0, 0, 0xb8, 60, 0, 0, 0, 0x0f, 5]),
+            Target::Embedded | Target::Freestanding => {
+                // Bare-metal exit: load status in EDI/EAX, mask interrupts, and halt loop.
+                // Zero OS syscalls or libc runtime assumptions.
+                self.emit(&[
+                    0xbf, status, 0, 0, 0, 0xb8, status, 0, 0, 0, 0xfa, 0xf4, 0xeb, 0xfd,
+                ]);
+            }
         }
     }
     // Address an inline literal with RIP-relative LEA, jumping over the bytes.
@@ -131,6 +156,19 @@ impl Emitter {
                     self.trap(0x85, 4);
                 }
             }
+            Target::Embedded | Target::Freestanding => {
+                // Bare-metal serial MMIO/port boundary (COM1 0x3f8 stdout / COM2 0x2f8 stderr).
+                // Zero OS syscalls.
+                self.emit(&[0x89, 0xd1, 0x85, 0xc9]); // mov ecx, edx; test ecx, ecx
+                let done = self.branch(&[0x0f, 0x84]); // jz done
+                let port_hi: u8 = if error { 0x02 } else { 0x03 };
+                self.emit(&[0x66, 0xba, 0xf8, port_hi]); // mov dx, 0x3f8 / 0x2f8
+                let loop_head = self.code.len();
+                self.emit(&[0xac, 0xee, 0xff, 0xc9]); // lodsb; out dx, al; dec ecx
+                let again = self.branch(&[0x0f, 0x85]); // jnz loop_head
+                self.fix(again, loop_head);
+                self.here(done);
+            }
         }
     }
     fn line(&mut self, s: &str, error: bool) {
@@ -169,6 +207,12 @@ impl Emitter {
     }
     fn slot(&mut self, p: Pos) -> Res<i32> {
         self.slots += 1;
+        if self.target == Target::Embedded {
+            if self.slots > 48 {
+                return Err(unsupported(p, "more than 48 embedded frame slots"));
+            }
+            return Ok(-64 - 8 * self.slots);
+        }
         if self.slots > 192 {
             return Err(unsupported(p, "more than 192 frame slots"));
         }
@@ -377,10 +421,19 @@ impl Emitter {
     }
 }
 
-pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: bool) -> Res<Vec<u8>> {
+pub fn compile_with_options(
+    program: check::Typed,
+    target: Target,
+    options: CompileOptions,
+) -> Res<Vec<u8>> {
     let program = program.into_program();
+    let embedded_report = if target == Target::Embedded {
+        Some(embedded::validate(&program, options.embedded)?)
+    } else {
+        None
+    };
     let mut m = Emitter {
-        optimize,
+        optimize: options.optimize,
         live: 0,
         target,
         code: vec![],
@@ -393,11 +446,12 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
         depth: 0,
         in_definition: false,
     };
-    // Align and reserve 2048 bytes for slots, digits and the Win64 call area.
+    let frame = m.frame_bytes();
+    // Align and reserve frame bytes for slots, digits and call area.
     m.emit(&[0x48, 0x83, 0xe4, 0xf0, 0x48, 0x89, 0xe5, 0x48, 0x81, 0xec]);
-    m.word(2048);
+    m.word(frame);
     m.emit(&[0x49, 0xbc]);
-    m.emit(&budget.to_le_bytes());
+    m.emit(&options.budget.to_le_bytes());
     m.emit(&[0x41, 0xbd]);
     m.word(4 * 1024 * 1024);
     if !program.order.is_empty() {
@@ -419,7 +473,7 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
         handlers.push(m.code.len());
         // Discard expression spills before calling the output/exit routines.
         m.emit(&[0x48, 0x8d, 0xa5]);
-        m.word(-2048);
+        m.word(-frame);
         m.emit(&[0x48, 0x83, 0xe4, 0xf0]);
         m.line(&format!("Flow error {msg}"), true);
         m.exit(1);
@@ -427,8 +481,27 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
     for (at, id) in std::mem::take(&mut m.traps) {
         m.fix(at, handlers[id])
     }
-    Ok(match target {
-        Target::Windows => image::windows(m.code, &m.imports),
-        Target::Linux => image::linux(m.code),
-    })
+    match target {
+        Target::Windows => Ok(image::windows(m.code, &m.imports)),
+        Target::Linux => Ok(image::linux(m.code)),
+        Target::Freestanding => Ok(image::freestanding(m.code)),
+        Target::Embedded => {
+            let report = embedded_report.unwrap();
+            let image = image::embedded(
+                m.code,
+                report.worst_case_stack,
+                report.max_call_depth,
+                options.embedded.static_limit,
+                options.budget,
+            );
+            let total_static = image.len() + report.worst_case_stack;
+            if total_static > options.embedded.static_limit {
+                return Err(embedded::static_limit_err(
+                    total_static,
+                    options.embedded.static_limit,
+                ));
+            }
+            Ok(image)
+        }
+    }
 }

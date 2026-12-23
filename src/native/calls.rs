@@ -55,7 +55,7 @@ impl Emitter {
             self.emit(&[
                 0x55, 0x48, 0x89, 0xe5, 0x48, 0x83, 0xe4, 0xf0, 0x48, 0x81, 0xec,
             ]);
-            self.word(2048);
+            self.word(self.frame_bytes());
             self.block(&def.body)?;
             self.emit(&[0xc9, 0xc3]); // implicit procedure return
         }
