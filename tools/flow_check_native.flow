@@ -1,0 +1,139 @@
+# Standalone Native Linux x86-64 FlowB Binary Inspector & Checksum CLI
+# Written in pure Flow and compiled by compiler/flowc_native.flow into a
+# standalone zero-libc, zero-Rust Linux x86-64 ELF64 executable using direct
+# Linux syscalls (sys_openat=257, sys_read=0, sys_write=1, sys_close=3, sys_exit=60).
+
+Define sys argc with unused as whole number returning whole number
+    Return 0
+End definition
+
+Define sys argv len with idx as whole number returning whole number
+    Return 0
+End definition
+
+Define sys argv byte with idx as whole number and pos as whole number returning whole number
+    Return 0
+End definition
+
+Define sys open argv with idx as whole number and flags as whole number returning whole number
+    Return 0 minus 1
+End definition
+
+Define sys read with fd as whole number and off as whole number and cnt as whole number returning whole number
+    Return 0
+End definition
+
+Define sys write with fd as whole number and off as whole number and cnt as whole number returning whole number
+    Return 0
+End definition
+
+Define sys close with fd as whole number returning whole number
+    Return 0
+End definition
+
+Define sys exit with code as whole number returning whole number
+    Return 0
+End definition
+
+Define buf get with off as whole number returning whole number
+    Return 0
+End definition
+
+Define buf put with off as whole number and val as whole number returning whole number
+    Return 0
+End definition
+
+Define mod65521 with x as whole number returning whole number
+    If x is at least 65521
+        Return x minus 65521
+    End if
+    Return x
+End definition
+
+Set argc to result of sys argc with (0)
+If argc is below 2
+    Say "USAGE: flow_check_native <file.flowb>"
+    Set rc to result of sys exit with (2)
+End if
+
+Set fd to result of sys open argv with (1, 0)
+If fd is below 0
+    Say "FLOWB_ERR:cannot_open"
+    Set rc to result of sys exit with (1)
+End if
+
+Set total to 0
+Set reading to true
+While reading and total is below 65000
+    Set n to result of sys read with (fd, total, 65000 minus total)
+    If n is at most 0
+        Set reading to false
+    Otherwise
+        Increase total by n
+    End if
+End while
+
+Set cl to result of sys close with (fd)
+
+If total is below 12
+    Say "FLOWB_INVALID:truncated_header"
+    Set rc to result of sys exit with (1)
+End if
+
+Set m0 to result of buf get with (0)
+Set m1 to result of buf get with (1)
+Set m2 to result of buf get with (2)
+Set m3 to result of buf get with (3)
+Set m4 to result of buf get with (4)
+Set ver to result of buf get with (5)
+Set c0 to result of buf get with (6)
+Set c1 to result of buf get with (7)
+
+If m0 is not 70 or m1 is not 76 or m2 is not 79 or m3 is not 87 or m4 is not 66
+    Say "FLOWB_INVALID:bad_magic"
+    Set rc to result of sys exit with (1)
+End if
+
+If (ver is not 1 and ver is not 2) or c0 is not 0 or c1 is not 1
+    Say "FLOWB_INVALID:unsupported_version"
+    Set rc to result of sys exit with (1)
+End if
+
+Set d0 to result of buf get with (8)
+Set d1 to result of buf get with (9)
+Set d2 to result of buf get with (10)
+Set d3 to result of buf get with (11)
+Set defs to d0 plus d1 multiplied by 256 plus d2 multiplied by 65536 plus d3 multiplied by 16777216
+
+# Compute deterministic Adler-32 checksum over all file bytes
+Set s1 to 1
+Set s2 to 0
+Set i to 0
+While i is below total
+    Set b to result of buf get with (i)
+    Set s1 to result of mod65521 with (s1 plus b)
+    Set s2 to result of mod65521 with (s2 plus s1)
+    Increase i by 1
+End while
+Set adler to s2 multiplied by 65536 plus s1
+
+Say "FLOWB_FILE_BYTES=" followed by total
+Say "FLOWB_VERSION=" followed by ver
+Say "FLOWB_DEFS=" followed by defs
+Say "FLOWB_ADLER32=" followed by adler
+
+# Write FLOWB_VALID newline directly via buf put + Linux sys write(1, 65200, 12)
+Set w to result of buf put with (65200, 70)
+Set w to result of buf put with (65201, 76)
+Set w to result of buf put with (65202, 79)
+Set w to result of buf put with (65203, 87)
+Set w to result of buf put with (65204, 66)
+Set w to result of buf put with (65205, 95)
+Set w to result of buf put with (65206, 86)
+Set w to result of buf put with (65207, 65)
+Set w to result of buf put with (65208, 76)
+Set w to result of buf put with (65209, 73)
+Set w to result of buf put with (65210, 68)
+Set w to result of buf put with (65211, 10)
+Set nw to result of sys write with (1, 65200, 12)
+Set rc to result of sys exit with (0)

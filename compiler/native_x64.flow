@@ -283,16 +283,23 @@ Define emit native x64 with ir as list of text
     Set fn patch names to list of text ()
 
     # Fixed runtime helpers at code offset 0:
-    #   offset 0:   jmp main_entry (5 bytes: e9 + slot)
-    #   offset 5:   write_bytes(rsi, rdx) (13 bytes)
-    #   offset 18:  write_newline() (20 bytes)
-    #   offset 38:  print_i64(rax) (83 bytes)
-    #   offset 121: print_bool(rax) (56 bytes)
-    #   total helpers = 177 bytes
+    #   offset 0:   mov r15, rsp (3 bytes: 4989e7) -> saves Linux entry [argc, argv...]
+    #   offset 3:   lea r14, [rip + bss_rel32] (7 bytes: 4c8d35 + slot) -> 64 KiB RW .bss buffer
+    #   offset 10:  jmp main_entry (5 bytes: e9 + slot)
+    #   offset 15:  write_bytes(rsi, rdx) (13 bytes)
+    #   offset 28:  write_newline() (20 bytes)
+    #   offset 48:  print_i64(rax) (83 bytes)
+    #   offset 131: print_bool(rax) (56 bytes)
+    #   total helpers = 187 bytes
+    Append "4989e74c8d35" to chunks
+    Append "00000000" to chunks
+    Set bss lea slot to length of chunks
+    Set bss lea rip to 10
+    Increase code len by 10
     Append "e9" to chunks
     Append "00000000" to chunks
     Set main jmp slot to length of chunks
-    Set main jmp rip to 5
+    Set main jmp rip to 15
     Increase code len by 5
 
     # write_bytes (offset 5, 13 bytes)
@@ -817,7 +824,7 @@ Define emit native x64 with ir as list of text
                 Append roff to ro patch offs
                 Append "ba" followed by result of nx hex i32 with (tlen) to chunks
                 Increase code len by 5
-                Append "e8" followed by result of nx hex i32 with (5 minus (code len plus 5)) to chunks
+                Append "e8" followed by result of nx hex i32 with (15 minus (code len plus 5)) to chunks
                 Increase code len by 5
             Otherwise
                 If result of nx bool expr with (ir, cur, local names, local types, fn names, fn rtypes)
@@ -838,17 +845,32 @@ Define emit native x64 with ir as list of text
                 Append "" to t str
             End if
         Otherwise if kind is "SAY_PRINT_I64"
-            Append "e8" followed by result of nx hex i32 with (38 minus (code len plus 5)) to chunks
+            Append "e8" followed by result of nx hex i32 with (48 minus (code len plus 5)) to chunks
             Increase code len by 5
         Otherwise if kind is "SAY_PRINT_BOOL"
-            Append "e8" followed by result of nx hex i32 with (121 minus (code len plus 5)) to chunks
+            Append "e8" followed by result of nx hex i32 with (131 minus (code len plus 5)) to chunks
             Increase code len by 5
         Otherwise if kind is "SAY_NL"
-            Append "e8" followed by result of nx hex i32 with (18 minus (code len plus 5)) to chunks
+            Append "e8" followed by result of nx hex i32 with (28 minus (code len plus 5)) to chunks
             Increase code len by 5
         Otherwise if kind is "EXPR"
             Set etag to item cur of ir
-            If etag is "E_WHL"
+            If etag is "E_TXT"
+                Set tlen to result of nx parse int with (item (cur plus 3) of ir)
+                Set thex to item (cur plus 4) of ir
+                Increase cur by 5
+                Set roff to rodata len
+                Append (thex followed by "00") to rodata chunks
+                Increase rodata len by (tlen plus 1)
+                # lea rax, [rip + rel32]
+                Append "488d05" to chunks
+                Append "00000000" to chunks
+                Set rslot to length of chunks
+                Increase code len by 7
+                Append rslot to ro patch slots
+                Append code len to ro patch rips
+                Append roff to ro patch offs
+            Otherwise if etag is "E_WHL"
                 Set wv to result of nx parse int with (item (cur plus 3) of ir)
                 Increase cur by 4
                 Append "48b8" followed by result of nx hex i64 with (wv) to chunks
@@ -977,13 +999,59 @@ Define emit native x64 with ir as list of text
             Append "50" to chunks
             Increase code len by 1
         Otherwise if kind is "CALL_DONE"
-            Append "e8" to chunks
-            Append "00000000" to chunks
-            Set cslot to length of chunks
-            Increase code len by 5
-            Append cslot to fn patch slots
-            Append code len to fn patch rips
-            Append vs to fn patch names
+            If vs is "sys argc"
+                # mov rax, [r15]
+                Append "498b07" to chunks
+                Increase code len by 3
+            Otherwise if vs is "sys argv len"
+                # [rsp]=idx -> strlen(argv[idx]) or 0
+                Append "488b0c2431c04885c97815493b0f7d10498b54cf08803c0200740548ffc0ebf5" to chunks
+                Increase code len by 32
+            Otherwise if vs is "sys argv byte"
+                # [rsp+8]=idx, [rsp]=pos -> argv[idx][pos] or 0
+                Append "488b4c2408488b342431c04885c97813493b0f7d0e4885f67809498b54cf080fb60432" to chunks
+                Increase code len by 35
+            Otherwise if vs is "sys open argv"
+                # [rsp+8]=idx, [rsp]=flags -> sys_openat(AT_FDCWD=-100, argv[idx], flags, 0)
+                Append "488b4c2408488b142448c7c0ffffffff4885c9781b493b0f7d16498b74cf0848c7c79cffffff4531d2b8010100000f05" to chunks
+                Increase code len by 48
+            Otherwise if vs is "sys open"
+                # [rsp+8]=path_ptr, [rsp]=flags -> sys_openat(AT_FDCWD=-100, path_ptr, flags, 0)
+                Append "488b742408488b142448c7c79cffffff4531d2b8010100000f05" to chunks
+                Increase code len by 26
+            Otherwise if vs is "sys read"
+                # [rsp+16]=fd, [rsp+8]=off, [rsp]=cnt -> sys_read(fd, r14+off, cnt)
+                Append "488b7c2410488b7424084c01f6488b142431c00f05" to chunks
+                Increase code len by 21
+            Otherwise if vs is "sys write"
+                # [rsp+16]=fd, [rsp+8]=off, [rsp]=cnt -> sys_write(fd, r14+off, cnt)
+                Append "488b7c2410488b7424084c01f6488b1424b8010000000f05" to chunks
+                Increase code len by 24
+            Otherwise if vs is "sys close"
+                # [rsp]=fd -> sys_close(fd)
+                Append "488b3c24b8030000000f05" to chunks
+                Increase code len by 11
+            Otherwise if vs is "sys exit"
+                # [rsp]=code -> sys_exit(code)
+                Append "488b3c24b83c0000000f05" to chunks
+                Increase code len by 11
+            Otherwise if vs is "buf get"
+                # [rsp]=off -> movzx eax, byte [r14+off]
+                Append "488b0c24410fb6040e" to chunks
+                Increase code len by 9
+            Otherwise if vs is "buf put"
+                # [rsp+8]=off, [rsp]=val -> mov byte [r14+off], al
+                Append "488b4c2408488b04244188040e" to chunks
+                Increase code len by 13
+            Otherwise
+                Append "e8" to chunks
+                Append "00000000" to chunks
+                Set cslot to length of chunks
+                Increase code len by 5
+                Append cslot to fn patch slots
+                Append code len to fn patch rips
+                Append vs to fn patch names
+            End if
             If va is greater than 0
                 Append "4881c4" followed by result of nx hex i32 with (va multiplied by 8) to chunks
                 Increase code len by 7
@@ -1096,20 +1164,31 @@ Define emit native x64 with ir as list of text
 
     # Emit 256-byte (0x100) position-independent Linux ELF64 header
     Set total size to 256 plus code len plus rodata len
+    Set bss vaddr to 4096
+    While bss vaddr is below total size
+        Increase bss vaddr by 4096
+    End while
+    Append bss lea slot to patch slots
+    Append (bss vaddr minus (256 plus bss lea rip)) to patch vals
+
     Set sz hex to result of nx hex i64 with (total size)
+    Set bss va hex to result of nx hex i64 with (bss vaddr)
+    Set bss mem hex to result of nx hex i64 with (65536)
     Set z8 to "0000000000000000"
     Set z16 to z8 followed by z8
     Set z32 to z16 followed by z16
 
     Say "FLOW_ELF_HEX_BEGIN"
-    # ELF header (64 bytes)
-    Say "7f454c4602010100000000000000000003003e000100000000010000000000004000000000000000000000000000000000000000400038000200000000000000"
-    # PT_LOAD (56 bytes)
+    # ELF header (64 bytes, e_phnum = 3)
+    Say "7f454c4602010100000000000000000003003e000100000000010000000000004000000000000000000000000000000000000000400038000300000000000000"
+    # PT_LOAD #0: R|X code + rodata (56 bytes)
     Say "0100000005000000" followed by z16 followed by z8 followed by sz hex followed by sz hex followed by "0010000000000000"
+    # PT_LOAD #1: R|W 64 KiB zero-initialized .bss I/O buffer (56 bytes)
+    Say "0100000006000000" followed by z8 followed by bss va hex followed by bss va hex followed by z8 followed by bss mem hex followed by "0010000000000000"
     # PT_GNU_STACK (56 bytes)
     Say "51e5746406000000" followed by z32 followed by z8 followed by "1000000000000000"
-    # Padding to 0x100 (80 bytes)
-    Say z32 followed by z32 followed by z16
+    # Padding to 0x100 (24 bytes)
+    Say z16 followed by z8
 
     # Emit patched .text chunks
     Set out buf to ""

@@ -1,0 +1,3100 @@
+# FlowB Bytecode Verifier and Virtual Machine written in pure Flow
+# Decodes, structurally verifies, and deterministically executes FlowB format 1 & 2
+# binary images produced by either Rust flow build or self-hosted compiler/flowc.flow.
+#
+# Requires --collections profile. Compiles cleanly with both Rust flow and compiler/flowc.flow.
+#
+# Stdin protocol:
+#   line 1: mode ("run" or "verify")
+#   line 2: hex line count (whole number)
+#   lines 3..(2+N): hex-encoded .flowb image bytes
+#   next line: program stdin line count (whole number)
+#   remaining lines: program stdin lines (consumed by ASK instructions)
+
+Define vm hex val with b as whole number returning whole number
+    If b is at least 48 and b is at most 57
+        Return b minus 48
+    End if
+    If b is at least 97 and b is at most 102
+        Return b minus 87
+    End if
+    If b is at least 65 and b is at most 70
+        Return b minus 55
+    End if
+    Return 0 minus 1
+End definition
+
+Define vm chr with b as whole number returning text
+    If b is 9
+        Return "	"
+    End if
+    If b is 32
+        Return " "
+    End if
+    If b is 33
+        Return "!"
+    End if
+    If b is 34
+        Return "\""
+    End if
+    If b is 35
+        Return "#"
+    End if
+    If b is 36
+        Return "$"
+    End if
+    If b is 37
+        Return "%"
+    End if
+    If b is 38
+        Return "&"
+    End if
+    If b is 39
+        Return "'"
+    End if
+    If b is 40
+        Return "("
+    End if
+    If b is 41
+        Return ")"
+    End if
+    If b is 42
+        Return "*"
+    End if
+    If b is 43
+        Return "+"
+    End if
+    If b is 44
+        Return ","
+    End if
+    If b is 45
+        Return "-"
+    End if
+    If b is 46
+        Return "."
+    End if
+    If b is 47
+        Return "/"
+    End if
+    If b is 48
+        Return "0"
+    End if
+    If b is 49
+        Return "1"
+    End if
+    If b is 50
+        Return "2"
+    End if
+    If b is 51
+        Return "3"
+    End if
+    If b is 52
+        Return "4"
+    End if
+    If b is 53
+        Return "5"
+    End if
+    If b is 54
+        Return "6"
+    End if
+    If b is 55
+        Return "7"
+    End if
+    If b is 56
+        Return "8"
+    End if
+    If b is 57
+        Return "9"
+    End if
+    If b is 58
+        Return ":"
+    End if
+    If b is 59
+        Return ";"
+    End if
+    If b is 60
+        Return "<"
+    End if
+    If b is 61
+        Return "="
+    End if
+    If b is 62
+        Return ">"
+    End if
+    If b is 63
+        Return "?"
+    End if
+    If b is 64
+        Return "@"
+    End if
+    If b is 65
+        Return "A"
+    End if
+    If b is 66
+        Return "B"
+    End if
+    If b is 67
+        Return "C"
+    End if
+    If b is 68
+        Return "D"
+    End if
+    If b is 69
+        Return "E"
+    End if
+    If b is 70
+        Return "F"
+    End if
+    If b is 71
+        Return "G"
+    End if
+    If b is 72
+        Return "H"
+    End if
+    If b is 73
+        Return "I"
+    End if
+    If b is 74
+        Return "J"
+    End if
+    If b is 75
+        Return "K"
+    End if
+    If b is 76
+        Return "L"
+    End if
+    If b is 77
+        Return "M"
+    End if
+    If b is 78
+        Return "N"
+    End if
+    If b is 79
+        Return "O"
+    End if
+    If b is 80
+        Return "P"
+    End if
+    If b is 81
+        Return "Q"
+    End if
+    If b is 82
+        Return "R"
+    End if
+    If b is 83
+        Return "S"
+    End if
+    If b is 84
+        Return "T"
+    End if
+    If b is 85
+        Return "U"
+    End if
+    If b is 86
+        Return "V"
+    End if
+    If b is 87
+        Return "W"
+    End if
+    If b is 88
+        Return "X"
+    End if
+    If b is 89
+        Return "Y"
+    End if
+    If b is 90
+        Return "Z"
+    End if
+    If b is 91
+        Return "["
+    End if
+    If b is 92
+        Return "\\"
+    End if
+    If b is 93
+        Return "]"
+    End if
+    If b is 94
+        Return "^"
+    End if
+    If b is 95
+        Return "_"
+    End if
+    If b is 96
+        Return "`"
+    End if
+    If b is 97
+        Return "a"
+    End if
+    If b is 98
+        Return "b"
+    End if
+    If b is 99
+        Return "c"
+    End if
+    If b is 100
+        Return "d"
+    End if
+    If b is 101
+        Return "e"
+    End if
+    If b is 102
+        Return "f"
+    End if
+    If b is 103
+        Return "g"
+    End if
+    If b is 104
+        Return "h"
+    End if
+    If b is 105
+        Return "i"
+    End if
+    If b is 106
+        Return "j"
+    End if
+    If b is 107
+        Return "k"
+    End if
+    If b is 108
+        Return "l"
+    End if
+    If b is 109
+        Return "m"
+    End if
+    If b is 110
+        Return "n"
+    End if
+    If b is 111
+        Return "o"
+    End if
+    If b is 112
+        Return "p"
+    End if
+    If b is 113
+        Return "q"
+    End if
+    If b is 114
+        Return "r"
+    End if
+    If b is 115
+        Return "s"
+    End if
+    If b is 116
+        Return "t"
+    End if
+    If b is 117
+        Return "u"
+    End if
+    If b is 118
+        Return "v"
+    End if
+    If b is 119
+        Return "w"
+    End if
+    If b is 120
+        Return "x"
+    End if
+    If b is 121
+        Return "y"
+    End if
+    If b is 122
+        Return "z"
+    End if
+    If b is 123
+        Return "{"
+    End if
+    If b is 124
+        Return "|"
+    End if
+    If b is 125
+        Return "}"
+    End if
+    If b is 126
+        Return "~"
+    End if
+    Return "?"
+End definition
+
+Define vm pop int with items as list of whole number returning list of whole number
+    Set out to list of whole number ()
+    Set lim to (length of items) minus 1
+    Set i to 1
+    While i is at most lim
+        Append item i of items to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define vm pop str with items as list of text returning list of text
+    Set out to list of text ()
+    Set lim to (length of items) minus 1
+    Set i to 1
+    While i is at most lim
+        Append item i of items to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define vm find str with items as list of text and target as text returning whole number
+    Set i to 1
+    Set lim to length of items
+    While i is at most lim
+        If item i of items is target
+            Return i
+        End if
+        Increase i by 1
+    End while
+    Return 0
+End definition
+
+Define vm valid name with s as text returning boolean
+    Set slen to length of s
+    If slen is 0
+        Return false
+    End if
+    Set wstart to true
+    Set i to 1
+    While i is at most slen
+        Set b to byte i of s
+        If b is 32
+            If wstart
+                Return false
+            End if
+            Set wstart to true
+        Otherwise if wstart
+            If b is below 97 or b is greater than 122
+                Return false
+            End if
+            Set wstart to false
+        Otherwise
+            If not ((b is at least 97 and b is at most 122) or (b is at least 48 and b is at most 57))
+                Return false
+            End if
+        End if
+        Increase i by 1
+    End while
+    If wstart
+        Return false
+    End if
+    Return true
+End definition
+
+Define vm u32 with buf as list of whole number and pos as whole number returning whole number
+    Set b0 to item pos of buf
+    Set b1 to item (pos plus 1) of buf
+    Set b2 to item (pos plus 2) of buf
+    Set b3 to item (pos plus 3) of buf
+    Return b0 plus b1 multiplied by 256 plus b2 multiplied by 65536 plus b3 multiplied by 16777216
+End definition
+
+Define vm i64 with buf as list of whole number and pos as whole number returning whole number
+    Set b0 to item pos of buf
+    Set b1 to item (pos plus 1) of buf
+    Set b2 to item (pos plus 2) of buf
+    Set b3 to item (pos plus 3) of buf
+    Set b4 to item (pos plus 4) of buf
+    Set b5 to item (pos plus 5) of buf
+    Set b6 to item (pos plus 6) of buf
+    Set b7 to item (pos plus 7) of buf
+    Set lo to b0 plus b1 multiplied by 256 plus b2 multiplied by 65536 plus b3 multiplied by 16777216
+    Set mid to b4 multiplied by 4294967296 plus b5 multiplied by 1099511627776 plus b6 multiplied by 281474976710656
+    If b7 is below 128
+        Return lo plus mid plus b7 multiplied by 72057594037927936
+    End if
+    Set hi to (b7 minus 128) multiplied by 72057594037927936
+    Set uval to lo plus mid plus hi
+    Return (uval minus 9223372036854775807) minus 1
+End definition
+
+Define vm read str with buf as list of whole number and pos as whole number and slen as whole number returning text
+    Set out to ""
+    Set i to 0
+    While i is below slen
+        Set b to item (pos plus i) of buf
+        Set out to out followed by result of vm chr with (b)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define vm check utf8 with buf as list of whole number and pos as whole number and slen as whole number returning boolean
+    Set i to 0
+    While i is below slen
+        Set b to item (pos plus i) of buf
+        If b is below 128
+            Increase i by 1
+        Otherwise if b is at least 194 and b is at most 223
+            If i plus 1 is at least slen
+                Return false
+            End if
+            Set b1 to item (pos plus i plus 1) of buf
+            If b1 is below 128 or b1 is greater than 191
+                Return false
+            End if
+            Increase i by 2
+        Otherwise if b is at least 224 and b is at most 239
+            If i plus 2 is at least slen
+                Return false
+            End if
+            Set b1 to item (pos plus i plus 1) of buf
+            Set b2 to item (pos plus i plus 2) of buf
+            If b1 is below 128 or b1 is greater than 191 or b2 is below 128 or b2 is greater than 191
+                Return false
+            End if
+            Increase i by 3
+        Otherwise if b is at least 240 and b is at most 244
+            If i plus 3 is at least slen
+                Return false
+            End if
+            Set b1 to item (pos plus i plus 1) of buf
+            Set b2 to item (pos plus i plus 2) of buf
+            Set b3 to item (pos plus i plus 3) of buf
+            If b1 is below 128 or b1 is greater than 191 or b2 is below 128 or b2 is greater than 191 or b3 is below 128 or b3 is greater than 191
+                Return false
+            End if
+            Increase i by 4
+        Otherwise
+            Return false
+        End if
+    End while
+    Return true
+End definition
+
+Define vm parse int with s as text returning whole number
+    Set slen to length of s
+    If slen is 0
+        Return 0
+    End if
+    Set neg to false
+    Set i to 1
+    If byte 1 of s is 45
+        Set neg to true
+        Set i to 2
+    End if
+    Set acc to 0
+    While i is at most slen
+        Set b to byte i of s
+        If b is at least 48 and b is at most 57
+            Set acc to acc multiplied by 10 plus (b minus 48)
+        End if
+        Increase i by 1
+    End while
+    If neg
+        Return 0 minus acc
+    End if
+    Return acc
+End definition
+
+Define vm parse dec with s as text returning decimal
+    Set slen to length of s
+    If slen is 0
+        Return 0.0
+    End if
+    Set neg to false
+    Set i to 1
+    If byte 1 of s is 45
+        Set neg to true
+        Set i to 2
+    End if
+    Set ipart to 0
+    Set fpart to 0
+    Set fscale to 1
+    Set frac mode to false
+    While i is at most slen
+        Set b to byte i of s
+        If b is 46
+            Set frac mode to true
+        Otherwise if b is at least 48 and b is at most 57
+            If frac mode
+                If fscale is below 1000000
+                    Set fpart to fpart multiplied by 10 plus (b minus 48)
+                    Set fscale to fscale multiplied by 10
+                End if
+            Otherwise
+                Set ipart to ipart multiplied by 10 plus (b minus 48)
+            End if
+        End if
+        Increase i by 1
+    End while
+    Set dval to (ipart divided by 1) plus (fpart divided by fscale)
+    If neg
+        Return 0.0 minus dval
+    End if
+    Return dval
+End definition
+
+# ==============================================================================
+# Main FlowB Decoder, Structural Verifier, and VM Execution Engine
+# ==============================================================================
+
+Ask "" and save the answer as vm mode as text
+Ask "" and save the answer as hex cnt as whole number
+
+Set img to list of whole number ()
+Repeat hex cnt times
+    Ask "" and save the answer as hline as text
+    Set hlen to length of hline
+    Set hi to 1
+    While hi is at most hlen
+        Set hb to byte hi of hline
+        If hb is 32 or hb is 9 or hb is 13
+            Increase hi by 1
+        Otherwise
+            If hi plus 1 is greater than hlen
+                Say "FLOWVM_ERR:F4001:Odd hex length in bytecode input"
+                Halt
+            End if
+            Set hn1 to result of vm hex val with (hb)
+            Set hn2 to result of vm hex val with (byte (hi plus 1) of hline)
+            If hn1 is below 0 or hn2 is below 0
+                Say "FLOWVM_ERR:F4001:Invalid hex character in bytecode input"
+                Halt
+            End if
+            Append (hn1 multiplied by 16 plus hn2) to img
+            Increase hi by 2
+        End if
+    End while
+End repeat
+
+Ask "" and save the answer as stdin cnt as whole number
+Set prog stdin to list of text ()
+Repeat stdin cnt times
+    Ask "" and save the answer as sin line as text
+    Append sin line to prog stdin
+End repeat
+Set stdin cur to 1
+
+Set total bytes to length of img
+If total bytes is below 8 or total bytes is greater than 33554432
+    Say "FLOWVM_ERR:F4001:Unsupported Flow bytecode header, version or size"
+    Halt
+End if
+
+# Verify magic: FLOWB (70 76 79 87 66), version (1 or 2), compat (0 1)
+If item 1 of img is not 70 or item 2 of img is not 76 or item 3 of img is not 79 or item 4 of img is not 87 or item 5 of img is not 66
+    Say "FLOWVM_ERR:F4001:Unsupported Flow bytecode header, version or size"
+    Halt
+End if
+Set ver to item 6 of img
+If (ver is not 1 and ver is not 2) or item 7 of img is not 0 or item 8 of img is not 1
+    Say "FLOWVM_ERR:F4001:Unsupported Flow bytecode header, version or size"
+    Halt
+End if
+
+Set cur to 9
+Set pos nodes to 0
+
+# Decoded AST node arena (1-based node_id)
+# n_op: 1..12, 16..29 expr; 32..44 stmt; 100 BLOCK; 101 IF_ARM
+Set n op to list of whole number ()
+Set n va to list of whole number ()
+Set n vb to list of whole number ()
+Set n vc to list of whole number ()
+Set n num to list of whole number ()
+Set n str to list of text ()
+Set n kids to list of whole number ()
+
+# Definition table
+Set def names to list of text ()
+Set def rtys to list of whole number ()
+Set def pstart to list of whole number ()
+Set def pcnts to list of whole number ()
+Set def bodies to list of whole number ()
+Set param names to list of text ()
+Set param tys to list of whole number ()
+
+# Pending children table (frame_id -> child node_id)
+Set pk frame to list of whole number ()
+Set pk node to list of whole number ()
+Set dec fid seq to 1
+
+# Explicit decoder work stack
+# dk_kind:
+#   "DEF_NEXT" (a=remaining_defs)
+#   "DEF_FINISH" (a=def_idx, b=body_fid)
+#   "MAIN_START"
+#   "MAIN_FINISH" (a=body_fid)
+#   "BLK" (a=parent_fid, b=block_depth, c=loop_depth, d=in_def, e=def_rty)
+#   "BLK_STMT" (a=blk_fid, b=rem_stmts, c=block_depth, d=loop_depth, e=in_def, f=def_rty)
+#   "BLK_FINISH" (a=blk_fid, b=parent_fid)
+#   "STMT_FINISH" (a=my_fid, b=parent_fid, c=op, d=extra_a, s=extra_str)
+#   "IF_ARM" (a=if_fid, b=arm_idx, c=arm_total, d=block_depth, e=loop_depth, f=in_def, g=def_rty)
+#   "IF_ARM_FINISH" (a=arm_fid, b=if_fid, c=has_cond)
+#   "EXPR" (a=parent_fid, b=expr_depth)
+#   "EXPR_FINISH" (a=my_fid, b=parent_fid, c=op, d=extra_a, s=extra_str)
+Set dk kind to list of text ()
+Set dk va to list of whole number ()
+Set dk vb to list of whole number ()
+Set dk vc to list of whole number ()
+Set dk vd to list of whole number ()
+Set dk ve to list of whole number ()
+Set dk vf to list of whole number ()
+Set dk vg to list of whole number ()
+Set dk vs to list of text ()
+
+# Read definition count
+If cur plus 3 is greater than total bytes
+    Say "FLOWVM_ERR:F4001:Truncated bytecode"
+    Halt
+End if
+Set def cnt to result of vm u32 with (img, cur)
+Increase cur by 4
+
+# Push MAIN_START first (runs after all defs), then DEF_NEXT
+Append "MAIN_START" to dk kind
+Append 0 to dk va
+Append 0 to dk vb
+Append 0 to dk vc
+Append 0 to dk vd
+Append 0 to dk ve
+Append 0 to dk vf
+Append 0 to dk vg
+Append "" to dk vs
+
+Append "DEF_NEXT" to dk kind
+Append def cnt to dk va
+Append 0 to dk vb
+Append 0 to dk vc
+Append 0 to dk vd
+Append 0 to dk ve
+Append 0 to dk vf
+Append 0 to dk vg
+Append "" to dk vs
+
+Set main body node to 0
+
+While length of dk kind is greater than 0
+    Set top to length of dk kind
+    Set kind to item top of dk kind
+    Set da to item top of dk va
+    Set db to item top of dk vb
+    Set dc to item top of dk vc
+    Set dd to item top of dk vd
+    Set de to item top of dk ve
+    Set df to item top of dk vf
+    Set dg to item top of dk vg
+    Set ds to item top of dk vs
+    Set dk kind to result of vm pop str with (dk kind)
+    Set dk va to result of vm pop int with (dk va)
+    Set dk vb to result of vm pop int with (dk vb)
+    Set dk vc to result of vm pop int with (dk vc)
+    Set dk vd to result of vm pop int with (dk vd)
+    Set dk ve to result of vm pop int with (dk ve)
+    Set dk vf to result of vm pop int with (dk vf)
+    Set dk vg to result of vm pop int with (dk vg)
+    Set dk vs to result of vm pop str with (dk vs)
+
+    If kind is "DEF_NEXT"
+        If da is greater than 0
+            # Read def pos
+            If cur plus 7 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set pline to result of vm u32 with (img, cur)
+            Set pcol to result of vm u32 with (img, cur plus 4)
+            Increase cur by 8
+            Increase pos nodes by 1
+            If pline is 0 or pcol is 0 or pline is greater than 8388609 or pcol is greater than 8388609 or pos nodes is greater than 500000
+                Say "FLOWVM_ERR:F4001:Invalid position or instruction limit exceeded"
+                Halt
+            End if
+            # Read def name
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set dname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (dname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            If result of vm find str with (def names, dname) is greater than 0
+                Say "FLOWVM_ERR:F4001:Duplicate definition"
+                Halt
+            End if
+            # Read result type (0 allowed)
+            If cur is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set drty to item cur of img
+            Increase cur by 1
+            If drty is greater than 10 or (ver is 1 and drty is greater than 5)
+                Say "FLOWVM_ERR:F4001:Invalid type"
+                Halt
+            End if
+            # Read param count
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set pcnt to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If pcnt is greater than 256
+                Say "FLOWVM_ERR:F4001:Too many parameters"
+                Halt
+            End if
+            Set pstart to (length of param names) plus 1
+            Set seen params to list of text ()
+            Set pi to 0
+            While pi is below pcnt
+                If cur plus 3 is greater than total bytes
+                    Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                    Halt
+                End if
+                Set pnlen to result of vm u32 with (img, cur)
+                Increase cur by 4
+                If pnlen is greater than 8388608 or cur plus pnlen minus 1 is greater than total bytes
+                    Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                    Halt
+                End if
+                If not result of vm check utf8 with (img, cur, pnlen)
+                    Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                    Halt
+                End if
+                Set pname to result of vm read str with (img, cur, pnlen)
+                Increase cur by pnlen
+                If not result of vm valid name with (pname)
+                    Say "FLOWVM_ERR:F4001:Invalid symbol"
+                    Halt
+                End if
+                If result of vm find str with (seen params, pname) is greater than 0
+                    Say "FLOWVM_ERR:F4001:Duplicate parameter"
+                    Halt
+                End if
+                Append pname to seen params
+                If cur is greater than total bytes
+                    Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                    Halt
+                End if
+                Set pty to item cur of img
+                Increase cur by 1
+                If pty is 0 or pty is greater than 10 or (ver is 1 and pty is greater than 5)
+                    Say "FLOWVM_ERR:F4001:Invalid type"
+                    Halt
+                End if
+                Append pname to param names
+                Append pty to param tys
+                Increase pi by 1
+            End while
+
+            Append dname to def names
+            Append drty to def rtys
+            Append pstart to def pstart
+            Append pcnt to def pcnts
+            Append 0 to def bodies
+            Set didx to length of def names
+
+            Increase dec fid seq by 1
+            Set body fid to dec fid seq
+
+            # Push next defs, then DEF_FINISH, then BLK
+            Append "DEF_NEXT" to dk kind
+            Append (da minus 1) to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+
+            Append "DEF_FINISH" to dk kind
+            Append didx to dk va
+            Append body fid to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+
+            Append "BLK" to dk kind
+            Append body fid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 1 to dk vd
+            Append drty to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        End if
+    Otherwise if kind is "DEF_FINISH"
+        # Find the single block node produced for body fid (db)
+        Set bnode to 0
+        Set ki to length of pk frame
+        While ki is at least 1
+            If item ki of pk frame is db
+                Set bnode to item ki of pk node
+                Break
+            End if
+            Decrease ki by 1
+        End while
+        # Rebuild def_bodies with updated entry at da (small list)
+        Set upd bodies to list of whole number ()
+        Set bi to 1
+        While bi is at most length of def bodies
+            If bi is da
+                Append bnode to upd bodies
+            Otherwise
+                Append item bi of def bodies to upd bodies
+            End if
+            Increase bi by 1
+        End while
+        Set def bodies to upd bodies
+    Otherwise if kind is "MAIN_START"
+        Increase dec fid seq by 1
+        Set mfid to dec fid seq
+        Append "MAIN_FINISH" to dk kind
+        Append mfid to dk va
+        Append 0 to dk vb
+        Append 0 to dk vc
+        Append 0 to dk vd
+        Append 0 to dk ve
+        Append 0 to dk vf
+        Append 0 to dk vg
+        Append "" to dk vs
+
+        Append "BLK" to dk kind
+        Append mfid to dk va
+        Append 0 to dk vb
+        Append 0 to dk vc
+        Append 0 to dk vd
+        Append 0 to dk ve
+        Append 0 to dk vf
+        Append 0 to dk vg
+        Append "" to dk vs
+    Otherwise if kind is "MAIN_FINISH"
+        Set ki to length of pk frame
+        While ki is at least 1
+            If item ki of pk frame is da
+                Set main body node to item ki of pk node
+                Break
+            End if
+            Decrease ki by 1
+        End while
+    Otherwise if kind is "BLK"
+        If db is greater than 64
+            Say "FLOWVM_ERR:F4001:Block nesting limit exceeded"
+            Halt
+        End if
+        If cur plus 3 is greater than total bytes
+            Say "FLOWVM_ERR:F4001:Truncated bytecode"
+            Halt
+        End if
+        Set scnt to result of vm u32 with (img, cur)
+        Increase cur by 4
+        Increase dec fid seq by 1
+        Set blk fid to dec fid seq
+
+        Append "BLK_FINISH" to dk kind
+        Append blk fid to dk va
+        Append da to dk vb
+        Append 0 to dk vc
+        Append 0 to dk vd
+        Append 0 to dk ve
+        Append 0 to dk vf
+        Append 0 to dk vg
+        Append "" to dk vs
+
+        If scnt is greater than 0
+            Append "BLK_STMT" to dk kind
+            Append blk fid to dk va
+            Append scnt to dk vb
+            Append db to dk vc
+            Append dc to dk vd
+            Append dd to dk ve
+            Append de to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        End if
+    Otherwise if kind is "BLK_FINISH"
+        Set lstart to (length of n kids) plus 1
+        Set lcnt to 0
+        Set ki to 1
+        Set klim to length of pk frame
+        While ki is at most klim
+            If item ki of pk frame is da
+                Append item ki of pk node to n kids
+                Increase lcnt by 1
+            End if
+            Increase ki by 1
+        End while
+        Append 100 to n op
+        Append lstart to n va
+        Append lcnt to n vb
+        Append 0 to n vc
+        Append 0 to n num
+        Append "" to n str
+        Set nid to length of n op
+        Append db to pk frame
+        Append nid to pk node
+    Otherwise if kind is "BLK_STMT"
+        # Push remaining statements first
+        If db is greater than 1
+            Append "BLK_STMT" to dk kind
+            Append da to dk va
+            Append (db minus 1) to dk vb
+            Append dc to dk vc
+            Append dd to dk vd
+            Append de to dk ve
+            Append df to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        End if
+        # Read stmt pos + opcode
+        If cur plus 8 is greater than total bytes
+            Say "FLOWVM_ERR:F4001:Truncated bytecode"
+            Halt
+        End if
+        Set pline to result of vm u32 with (img, cur)
+        Set pcol to result of vm u32 with (img, cur plus 4)
+        Set sop to item (cur plus 8) of img
+        Increase cur by 9
+        Increase pos nodes by 1
+        If pline is 0 or pcol is 0 or pline is greater than 8388609 or pcol is greater than 8388609 or pos nodes is greater than 500000
+            Say "FLOWVM_ERR:F4001:Invalid position or instruction limit exceeded"
+            Halt
+        End if
+
+        If sop is 32
+            # SAY expr
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append 32 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append sfid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if sop is 33
+            # STORE name ty expr
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set vname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (vname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            If cur is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set vty to item cur of img
+            Increase cur by 1
+            If vty is 0 or vty is greater than 10 or (ver is 1 and vty is greater than 5)
+                Say "FLOWVM_ERR:F4001:Invalid type"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append 33 to dk vc
+            Append vty to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append vname to dk vs
+            Append "EXPR" to dk kind
+            Append sfid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if sop is 34
+            # ASK prmpt name ty
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set plen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If plen is greater than 1048576 or cur plus plen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, plen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set prmpt to result of vm read str with (img, cur, plen)
+            Increase cur by plen
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set vname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (vname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            If cur is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set vty to item cur of img
+            Increase cur by 1
+            If vty is below 1 or vty is greater than 4
+                Say "FLOWVM_ERR:F4001:Invalid type for ASK"
+                Halt
+            End if
+            # Store prmpt as text node so ASK node has both prmpt and vname
+            Append 3 to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append prmpt to n str
+            Set pnode to length of n op
+            Append 34 to n op
+            Append vty to n va
+            Append pnode to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append vname to n str
+            Set nid to length of n op
+            Append da to pk frame
+            Append nid to pk node
+        Otherwise if sop is 35
+            # IF arm_count arms...
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set acnt to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If acnt is 0 or acnt is greater than 250000
+                Say "FLOWVM_ERR:F4001:Invalid branch count"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set iffid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append iffid to dk va
+            Append da to dk vb
+            Append 35 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "IF_ARM" to dk kind
+            Append iffid to dk va
+            Append 0 to dk vb
+            Append acnt to dk vc
+            Append dc to dk vd
+            Append dd to dk ve
+            Append de to dk vf
+            Append df to dk vg
+            Append "" to dk vs
+        Otherwise if sop is 36 or sop is 37
+            # REPEAT / WHILE expr block
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append sop to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            # Push BLK first (executes after EXPR)
+            Append "BLK" to dk kind
+            Append sfid to dk va
+            Append (dc plus 1) to dk vb
+            Append (dd plus 1) to dk vc
+            Append de to dk vd
+            Append df to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append sfid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if sop is 38
+            # RUN name argc args...
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set cname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (cname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set acnt to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If acnt is greater than 256
+                Say "FLOWVM_ERR:F4001:Too many arguments"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append 38 to dk vc
+            Append acnt to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append cname to dk vs
+            Set ai to 0
+            While ai is below acnt
+                Append "EXPR" to dk kind
+                Append sfid to dk va
+                Append 0 to dk vb
+                Append 0 to dk vc
+                Append 0 to dk vd
+                Append 0 to dk ve
+                Append 0 to dk vf
+                Append 0 to dk vg
+                Append "" to dk vs
+                Increase ai by 1
+            End while
+        Otherwise if sop is 39
+            # RETURN_VALUE expr
+            If de is 0 or df is 0
+                Say "FLOWVM_ERR:F4001:Illegal return value outside function"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append 39 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append sfid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if sop is 40
+            # RETURN
+            If de is 0 or df is not 0
+                Say "FLOWVM_ERR:F4001:Illegal bare return outside procedure"
+                Halt
+            End if
+            Append 40 to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if sop is 41 or sop is 42
+            # BREAK / CONTINUE
+            If dd is 0
+                Say "FLOWVM_ERR:F4001:Illegal loop control outside loop"
+                Halt
+            End if
+            Append sop to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if sop is 43
+            # HALT
+            Append 43 to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if sop is 44 and ver is at least 2
+            # APPEND name expr
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set vname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (vname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set sfid to dec fid seq
+            Append "STMT_FINISH" to dk kind
+            Append sfid to dk va
+            Append da to dk vb
+            Append 44 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append vname to dk vs
+            Append "EXPR" to dk kind
+            Append sfid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise
+            Say "FLOWVM_ERR:F4001:Unknown instruction"
+            Halt
+        End if
+    Otherwise if kind is "IF_ARM"
+        # da=if_fid, db=arm_idx (0-based), dc=arm_total, dd=bdepth, de=ldepth, df=in_def, dg=def_rty
+        If db plus 1 is below dc
+            Append "IF_ARM" to dk kind
+            Append da to dk va
+            Append (db plus 1) to dk vb
+            Append dc to dk vc
+            Append dd to dk vd
+            Append de to dk ve
+            Append df to dk vf
+            Append dg to dk vg
+            Append "" to dk vs
+        End if
+        If cur is greater than total bytes
+            Say "FLOWVM_ERR:F4001:Truncated bytecode"
+            Halt
+        End if
+        Set flag to item cur of img
+        Increase cur by 1
+        If flag is not 1 and not (flag is 0 and db is greater than 0 and db plus 1 is dc)
+            Say "FLOWVM_ERR:F4001:Invalid alternative"
+            Halt
+        End if
+        Increase dec fid seq by 1
+        Set afid to dec fid seq
+        Append "IF_ARM_FINISH" to dk kind
+        Append afid to dk va
+        Append da to dk vb
+        Append flag to dk vc
+        Append 0 to dk vd
+        Append 0 to dk ve
+        Append 0 to dk vf
+        Append 0 to dk vg
+        Append "" to dk vs
+        Append "BLK" to dk kind
+        Append afid to dk va
+        Append (dd plus 1) to dk vb
+        Append de to dk vc
+        Append df to dk vd
+        Append dg to dk ve
+        Append 0 to dk vf
+        Append 0 to dk vg
+        Append "" to dk vs
+        If flag is 1
+            Append "EXPR" to dk kind
+            Append afid to dk va
+            Append 0 to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        End if
+    Otherwise if kind is "IF_ARM_FINISH"
+        # Collect children of da: if dc==1 -> [cond, blk]; if dc==0 -> [blk]
+        Set kids to list of whole number ()
+        Set ki to 1
+        Set klim to length of pk frame
+        While ki is at most klim
+            If item ki of pk frame is da
+                Append item ki of pk node to kids
+            End if
+            Increase ki by 1
+        End while
+        If dc is 1
+            Append 101 to n op
+            Append item 1 of kids to n va
+            Append item 2 of kids to n vb
+            Append 1 to n vc
+            Append 0 to n num
+            Append "" to n str
+        Otherwise
+            Append 101 to n op
+            Append 0 to n va
+            Append item 1 of kids to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+        End if
+        Append db to pk frame
+        Append (length of n op) to pk node
+    Otherwise if kind is "STMT_FINISH"
+        Set kids to list of whole number ()
+        Set ki to 1
+        Set klim to length of pk frame
+        While ki is at most klim
+            If item ki of pk frame is da
+                Append item ki of pk node to kids
+            End if
+            Increase ki by 1
+        End while
+        If dc is 32 or dc is 39
+            Append dc to n op
+            Append item 1 of kids to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+        Otherwise if dc is 33 or dc is 44
+            Append dc to n op
+            Append item 1 of kids to n va
+            Append dd to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append ds to n str
+        Otherwise if dc is 36 or dc is 37
+            Append dc to n op
+            Append item 1 of kids to n va
+            Append item 2 of kids to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+        Otherwise if dc is 35 or dc is 38
+            Set lstart to (length of n kids) plus 1
+            Set lcnt to length of kids
+            Set xi to 1
+            While xi is at most lcnt
+                Append item xi of kids to n kids
+                Increase xi by 1
+            End while
+            Append dc to n op
+            Append lstart to n va
+            Append lcnt to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append ds to n str
+        End if
+        Append db to pk frame
+        Append (length of n op) to pk node
+    Otherwise if kind is "EXPR"
+        If db is greater than 256
+            Say "FLOWVM_ERR:F4001:Expression nesting limit exceeded"
+            Halt
+        End if
+        If cur plus 8 is greater than total bytes
+            Say "FLOWVM_ERR:F4001:Truncated bytecode"
+            Halt
+        End if
+        Set pline to result of vm u32 with (img, cur)
+        Set pcol to result of vm u32 with (img, cur plus 4)
+        Set eop to item (cur plus 8) of img
+        Increase cur by 9
+        Increase pos nodes by 1
+        If pline is 0 or pcol is 0 or pline is greater than 8388609 or pcol is greater than 8388609 or pos nodes is greater than 500000
+            Say "FLOWVM_ERR:F4001:Invalid position or instruction limit exceeded"
+            Halt
+        End if
+
+        If eop is 1 or eop is 2
+            If cur plus 7 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set raw to result of vm i64 with (img, cur)
+            Increase cur by 8
+            Append eop to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append raw to n num
+            Append "" to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if eop is 3
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set slen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If slen is greater than 1048576 or cur plus slen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, slen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set txt to result of vm read str with (img, cur, slen)
+            Increase cur by slen
+            Append 3 to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append txt to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if eop is 4 or eop is 5 or eop is 6
+            Append eop to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if eop is 7
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set vname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (vname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            Append 7 to n op
+            Append 0 to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append vname to n str
+            Append da to pk frame
+            Append (length of n op) to pk node
+        Otherwise if eop is 8
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set nlen to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If nlen is greater than 8388608 or cur plus nlen minus 1 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            If not result of vm check utf8 with (img, cur, nlen)
+                Say "FLOWVM_ERR:F4001:Invalid UTF-8"
+                Halt
+            End if
+            Set cname to result of vm read str with (img, cur, nlen)
+            Increase cur by nlen
+            If not result of vm valid name with (cname)
+                Say "FLOWVM_ERR:F4001:Invalid symbol"
+                Halt
+            End if
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set acnt to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If acnt is greater than 256
+                Say "FLOWVM_ERR:F4001:Too many arguments"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set efid to dec fid seq
+            Append "EXPR_FINISH" to dk kind
+            Append efid to dk va
+            Append da to dk vb
+            Append 8 to dk vc
+            Append acnt to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append cname to dk vs
+            Set ai to 0
+            While ai is below acnt
+                Append "EXPR" to dk kind
+                Append efid to dk va
+                Append (db plus 1) to dk vb
+                Append 0 to dk vc
+                Append 0 to dk vd
+                Append 0 to dk ve
+                Append 0 to dk vf
+                Append 0 to dk vg
+                Append "" to dk vs
+                Increase ai by 1
+            End while
+        Otherwise if eop is 9 and ver is at least 2
+            If cur is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set ety to item cur of img
+            Increase cur by 1
+            If ety is below 1 or ety is greater than 5
+                Say "FLOWVM_ERR:F4001:Invalid element type"
+                Halt
+            End if
+            If cur plus 3 is greater than total bytes
+                Say "FLOWVM_ERR:F4001:Truncated bytecode"
+                Halt
+            End if
+            Set acnt to result of vm u32 with (img, cur)
+            Increase cur by 4
+            If acnt is greater than 256
+                Say "FLOWVM_ERR:F4001:Too many list elements"
+                Halt
+            End if
+            Increase dec fid seq by 1
+            Set efid to dec fid seq
+            Append "EXPR_FINISH" to dk kind
+            Append efid to dk va
+            Append da to dk vb
+            Append 9 to dk vc
+            Append ety to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Set ai to 0
+            While ai is below acnt
+                Append "EXPR" to dk kind
+                Append efid to dk va
+                Append (db plus 1) to dk vb
+                Append 0 to dk vc
+                Append 0 to dk vd
+                Append 0 to dk ve
+                Append 0 to dk vf
+                Append 0 to dk vg
+                Append "" to dk vs
+                Increase ai by 1
+            End while
+        Otherwise if (eop is 10 or eop is 12) and ver is at least 2
+            Increase dec fid seq by 1
+            Set efid to dec fid seq
+            Append "EXPR_FINISH" to dk kind
+            Append efid to dk va
+            Append da to dk vb
+            Append eop to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append efid to dk va
+            Append (db plus 1) to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append efid to dk va
+            Append (db plus 1) to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if eop is 11 and ver is at least 2
+            Increase dec fid seq by 1
+            Set efid to dec fid seq
+            Append "EXPR_FINISH" to dk kind
+            Append efid to dk va
+            Append da to dk vb
+            Append 11 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            Append "EXPR" to dk kind
+            Append efid to dk va
+            Append (db plus 1) to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise if eop is at least 16 and eop is at most 29
+            Increase dec fid seq by 1
+            Set efid to dec fid seq
+            Append "EXPR_FINISH" to dk kind
+            Append efid to dk va
+            Append da to dk vb
+            Append eop to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+            If eop is not 18
+                Append "EXPR" to dk kind
+                Append efid to dk va
+                Append (db plus 1) to dk vb
+                Append 0 to dk vc
+                Append 0 to dk vd
+                Append 0 to dk ve
+                Append 0 to dk vf
+                Append 0 to dk vg
+                Append "" to dk vs
+            End if
+            Append "EXPR" to dk kind
+            Append efid to dk va
+            Append (db plus 1) to dk vb
+            Append 0 to dk vc
+            Append 0 to dk vd
+            Append 0 to dk ve
+            Append 0 to dk vf
+            Append 0 to dk vg
+            Append "" to dk vs
+        Otherwise
+            Say "FLOWVM_ERR:F4001:Unknown expression opcode"
+            Halt
+        End if
+    Otherwise if kind is "EXPR_FINISH"
+        Set kids to list of whole number ()
+        Set ki to 1
+        Set klim to length of pk frame
+        While ki is at most klim
+            If item ki of pk frame is da
+                Append item ki of pk node to kids
+            End if
+            Increase ki by 1
+        End while
+        If dc is 8 or dc is 9
+            Set lstart to (length of n kids) plus 1
+            Set lcnt to length of kids
+            Set xi to 1
+            While xi is at most lcnt
+                Append item xi of kids to n kids
+                Increase xi by 1
+            End while
+            Append dc to n op
+            Append lstart to n va
+            Append lcnt to n vb
+            Append dd to n vc
+            Append 0 to n num
+            Append ds to n str
+        Otherwise if dc is 11 or dc is 18
+            Append dc to n op
+            Append item 1 of kids to n va
+            Append 0 to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+        Otherwise
+            Append dc to n op
+            Append item 1 of kids to n va
+            Append item 2 of kids to n vb
+            Append 0 to n vc
+            Append 0 to n num
+            Append "" to n str
+        End if
+        Append db to pk frame
+        Append (length of n op) to pk node
+    End if
+End while
+
+# Trailing bytes check
+If cur is not total bytes plus 1
+    Say "FLOWVM_ERR:F4001:Trailing bytecode data"
+    Halt
+End if
+
+# Verify all CALL and RUN targets exist with matching arity and kind
+Set ni to 1
+Set ntot to length of n op
+While ni is at most ntot
+    Set nop to item ni of n op
+    If nop is 8 or nop is 38
+        Set cname to item ni of n str
+        Set acnt to item ni of n vb
+        Set didx to result of vm find str with (def names, cname)
+        If didx is 0
+            Say "FLOWVM_ERR:F4001:Undefined call target"
+            Halt
+        End if
+        If item didx of def pcnts is not acnt
+            Say "FLOWVM_ERR:F4001:Argument count mismatch"
+            Halt
+        End if
+        Set drty to item didx of def rtys
+        If nop is 8 and drty is 0
+            Say "FLOWVM_ERR:F4001:Procedure called as function"
+            Halt
+        End if
+        If nop is 38 and drty is not 0
+            Say "FLOWVM_ERR:F4001:Function run as procedure"
+            Halt
+        End if
+    End if
+    Increase ni by 1
+End while
+
+If vm mode is "verify"
+    Say "FLOWVM_OK"
+    Halt
+End if
+
+# ==============================================================================
+# Pass 2: Deterministic Stack VM Execution Engine
+# ==============================================================================
+
+# Value pool (1-based val_id)
+# v_tag: 1=Whole, 2=Decimal, 3=Text, 4=Boolean, 5=Nothing, 6..10=List
+Set v tag to list of whole number ()
+Set v int to list of whole number ()
+Set v dec to list of decimal ()
+Set v str to list of text ()
+
+# List storage (list_id -> sequence of val_ids)
+Set lseq to 0
+Set lowner to list of whole number ()
+Set lelem to list of whole number ()
+
+# Frame-scoped variable bindings (append-only log, scan backwards for latest)
+Set env fid to list of whole number ()
+Set env name to list of text ()
+Set env val to list of whole number ()
+
+# Call frame stack
+Set cfseq to 1
+Set cf id stk to list of whole number ()
+Set cf rty stk to list of whole number ()
+Append 1 to cf id stk
+Append 0 to cf rty stk
+
+# Value stack (val_ids)
+Set vst to list of whole number ()
+
+# Execution work stack
+# ex_kind:
+#   "BLK" (a=blk_node, b=next_idx)
+#   "STMT" (a=stmt_node)
+#   "SAY_POST"
+#   "STORE_POST" (a=dest_ty, s=var_name)
+#   "APPEND_POST" (s=var_name)
+#   "IF_TRY" (a=if_node, b=arm_idx)
+#   "IF_COND_POST" (a=if_node, b=arm_idx, c=blk_node)
+#   "REP_CNT_POST" (a=blk_node)
+#   "REP_ITER" (a=blk_node, b=remaining)
+#   "WHL_TEST" (a=cond_node, b=blk_node)
+#   "WHL_COND_POST" (a=cond_node, b=blk_node)
+#   "CALL_ARGS" (a=def_idx, b=lstart, c=lcnt, d=arg_idx, e=is_fn)
+#   "CALL_ENTER" (a=def_idx, b=lcnt, c=is_fn)
+#   "CALL_EXIT" (a=is_fn)
+#   "RETV_POST"
+#   "EXPR" (a=expr_node)
+#   "LIST_ELEMS" (a=ety, b=lstart, c=lcnt, d=elem_idx)
+#   "LIST_BUILD" (a=ety, b=lcnt)
+#   "ITEM_POST"
+#   "LEN_POST"
+#   "BYTE_POST"
+#   "NOT_POST"
+#   "AND_MID" (a=right_node)
+#   "OR_MID" (a=right_node)
+#   "BIN_POST" (a=op)
+Set ex kind to list of text ()
+Set ex va to list of whole number ()
+Set ex vb to list of whole number ()
+Set ex vc to list of whole number ()
+Set ex vd to list of whole number ()
+Set ex ve to list of whole number ()
+Set ex vs to list of text ()
+
+Say "FLOWVM_OUT_BEGIN"
+Append "BLK" to ex kind
+Append main body node to ex va
+Append 1 to ex vb
+Append 0 to ex vc
+Append 0 to ex vd
+Append 0 to ex ve
+Append "" to ex vs
+
+While length of ex kind is greater than 0
+    Set top to length of ex kind
+    Set ek to item top of ex kind
+    Set ea to item top of ex va
+    Set eb to item top of ex vb
+    Set ec to item top of ex vc
+    Set ed to item top of ex vd
+    Set ee to item top of ex ve
+    Set es to item top of ex vs
+    Set ex kind to result of vm pop str with (ex kind)
+    Set ex va to result of vm pop int with (ex va)
+    Set ex vb to result of vm pop int with (ex vb)
+    Set ex vc to result of vm pop int with (ex vc)
+    Set ex vd to result of vm pop int with (ex vd)
+    Set ex ve to result of vm pop int with (ex ve)
+    Set ex vs to result of vm pop str with (ex vs)
+
+    If ek is "BLK"
+        Set lstart to item ea of n va
+        Set lcnt to item ea of n vb
+        If eb is at most lcnt
+            If eb is below lcnt
+                Append "BLK" to ex kind
+                Append ea to ex va
+                Append (eb plus 1) to ex vb
+                Append 0 to ex vc
+                Append 0 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+            End if
+            Set snode to item (lstart plus eb minus 1) of n kids
+            Append "STMT" to ex kind
+            Append snode to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "STMT"
+        Set sop to item ea of n op
+        If sop is 32
+            Append "SAY_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 33
+            Append "STORE_POST" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append item ea of n str to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 34
+            # ASK
+            Set vty to item ea of n va
+            Set vname to item ea of n str
+            Set raw line to ""
+            If stdin cur is at most length of prog stdin
+                Set raw line to item stdin cur of prog stdin
+                Increase stdin cur by 1
+            End if
+            If vty is 1
+                Append 1 to v tag
+                Append result of vm parse int with (raw line) to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            Otherwise if vty is 2
+                Append 2 to v tag
+                Append 0 to v int
+                Append result of vm parse dec with (raw line) to v dec
+                Append "" to v str
+            Otherwise if vty is 3
+                Append 3 to v tag
+                Append 0 to v int
+                Append 0.0 to v dec
+                Append raw line to v str
+            Otherwise
+                Set bval to 0
+                If raw line is "true"
+                    Set bval to 1
+                End if
+                Append 4 to v tag
+                Append bval to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            End if
+            Set cur cf to item (length of cf id stk) of cf id stk
+            Append cur cf to env fid
+            Append vname to env name
+            Append (length of v tag) to env val
+        Otherwise if sop is 35
+            Append "IF_TRY" to ex kind
+            Append ea to ex va
+            Append 1 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 36
+            Append "REP_CNT_POST" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 37
+            Append "WHL_TEST" to ex kind
+            Append item ea of n va to ex va
+            Append item ea of n vb to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 38
+            Set didx to result of vm find str with (def names, item ea of n str)
+            Append "CALL_ENTER" to ex kind
+            Append didx to ex va
+            Append item ea of n vb to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            If item ea of n vb is greater than 0
+                Append "CALL_ARGS" to ex kind
+                Append didx to ex va
+                Append item ea of n va to ex vb
+                Append item ea of n vb to ex vc
+                Append 1 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+            End if
+        Otherwise if sop is 39
+            Append "RETV_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if sop is 40
+            # Unwind to CALL_EXIT
+            While length of ex kind is greater than 0
+                Set utop to length of ex kind
+                Set uk to item utop of ex kind
+                Set ex kind to result of vm pop str with (ex kind)
+                Set ex va to result of vm pop int with (ex va)
+                Set ex vb to result of vm pop int with (ex vb)
+                Set ex vc to result of vm pop int with (ex vc)
+                Set ex vd to result of vm pop int with (ex vd)
+                Set ex ve to result of vm pop int with (ex ve)
+                Set ex vs to result of vm pop str with (ex vs)
+                If uk is "CALL_EXIT"
+                    Set cf id stk to result of vm pop int with (cf id stk)
+                    Set cf rty stk to result of vm pop int with (cf rty stk)
+                    Break
+                End if
+            End while
+        Otherwise if sop is 41
+            # BREAK: unwind to nearest REP_ITER or WHL_TEST and drop it
+            While length of ex kind is greater than 0
+                Set utop to length of ex kind
+                Set uk to item utop of ex kind
+                Set ex kind to result of vm pop str with (ex kind)
+                Set ex va to result of vm pop int with (ex va)
+                Set ex vb to result of vm pop int with (ex vb)
+                Set ex vc to result of vm pop int with (ex vc)
+                Set ex vd to result of vm pop int with (ex vd)
+                Set ex ve to result of vm pop int with (ex ve)
+                Set ex vs to result of vm pop str with (ex vs)
+                If uk is "REP_ITER" or uk is "WHL_TEST"
+                    Break
+                End if
+            End while
+        Otherwise if sop is 42
+            # CONTINUE: unwind to nearest REP_ITER or WHL_TEST and keep it
+            While length of ex kind is greater than 0
+                Set utop to length of ex kind
+                Set uk to item utop of ex kind
+                If uk is "REP_ITER" or uk is "WHL_TEST"
+                    Break
+                End if
+                Set ex kind to result of vm pop str with (ex kind)
+                Set ex va to result of vm pop int with (ex va)
+                Set ex vb to result of vm pop int with (ex vb)
+                Set ex vc to result of vm pop int with (ex vc)
+                Set ex vd to result of vm pop int with (ex vd)
+                Set ex ve to result of vm pop int with (ex ve)
+                Set ex vs to result of vm pop str with (ex vs)
+            End while
+        Otherwise if sop is 43
+            Say "FLOWVM_OUT_END"
+            Halt
+        Otherwise if sop is 44
+            Append "APPEND_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append item ea of n str to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "SAY_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set vt to item vid of v tag
+        If vt is 1
+            Say item vid of v int
+        Otherwise if vt is 2
+            Say item vid of v dec
+        Otherwise if vt is 3
+            Say item vid of v str
+        Otherwise if vt is 4
+            If item vid of v int is 1
+                Say "true"
+            Otherwise
+                Say "false"
+            End if
+        Otherwise if vt is 5
+            Say "nothing"
+        Otherwise
+            Say "FLOWVM_ERR:F3001:Cannot display list directly"
+            Halt
+        End if
+    Otherwise if ek is "STORE_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set vt to item vid of v tag
+        # Widen Whole -> Decimal if destination type is 2
+        If ea is 2 and vt is 1
+            Append 2 to v tag
+            Append 0 to v int
+            Append (item vid of v int) divided by 1 to v dec
+            Append "" to v str
+            Set vid to length of v tag
+        Otherwise if vt is at least 6
+            # Copy list under fresh list_id for value semantics
+            Set old lid to item vid of v int
+            Increase lseq by 1
+            Set lidcur to lseq
+            Set li to 1
+            Set llim to length of lowner
+            While li is at most llim
+                If item li of lowner is old lid
+                    Append lidcur to lowner
+                    Append item li of lelem to lelem
+                End if
+                Increase li by 1
+            End while
+            Append vt to v tag
+            Append lidcur to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Set vid to length of v tag
+        End if
+        Set cur cf to item (length of cf id stk) of cf id stk
+        Append cur cf to env fid
+        Append es to env name
+        Append vid to env val
+    Otherwise if ek is "APPEND_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set elem vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set cur cf to item (length of cf id stk) of cf id stk
+        Set lvid to 0
+        Set ei to length of env fid
+        While ei is at least 1
+            If item ei of env fid is cur cf and item ei of env name is es
+                Set lvid to item ei of env val
+                Break
+            End if
+            Decrease ei by 1
+        End while
+        If lvid is 0
+            Say "FLOWVM_ERR:F3001:Undefined list variable"
+            Halt
+        End if
+        Set ltag to item lvid of v tag
+        Set lid to item lvid of v int
+        If ltag is 7 and item elem vid of v tag is 1
+            Append 2 to v tag
+            Append 0 to v int
+            Append (item elem vid of v int) divided by 1 to v dec
+            Append "" to v str
+            Set elem vid to length of v tag
+        End if
+        Append lid to lowner
+        Append elem vid to lelem
+    Otherwise if ek is "IF_TRY"
+        Set lstart to item ea of n va
+        Set lcnt to item ea of n vb
+        If eb is at most lcnt
+            Set anode to item (lstart plus eb minus 1) of n kids
+            Set hasc to item anode of n vc
+            Set ablk to item anode of n vb
+            If hasc is 1
+                Append "IF_COND_POST" to ex kind
+                Append ea to ex va
+                Append eb to ex vb
+                Append ablk to ex vc
+                Append 0 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+                Append "EXPR" to ex kind
+                Append item anode of n va to ex va
+                Append 0 to ex vb
+                Append 0 to ex vc
+                Append 0 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+            Otherwise
+                Append "BLK" to ex kind
+                Append ablk to ex va
+                Append 1 to ex vb
+                Append 0 to ex vc
+                Append 0 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+            End if
+        End if
+    Otherwise if ek is "IF_COND_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        If item vid of v int is 1
+            Append "BLK" to ex kind
+            Append ec to ex va
+            Append 1 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise
+            Append "IF_TRY" to ex kind
+            Append ea to ex va
+            Append (eb plus 1) to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "REP_CNT_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set rcnt to item vid of v int
+        If rcnt is below 0
+            Say "FLOWVM_ERR:F3003:Negative repeat count"
+            Halt
+        End if
+        If rcnt is greater than 0
+            Append "REP_ITER" to ex kind
+            Append ea to ex va
+            Append rcnt to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "REP_ITER"
+        If eb is greater than 0
+            Append "REP_ITER" to ex kind
+            Append ea to ex va
+            Append (eb minus 1) to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "BLK" to ex kind
+            Append ea to ex va
+            Append 1 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "WHL_TEST"
+        Append "WHL_COND_POST" to ex kind
+        Append ea to ex va
+        Append eb to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+        Append "EXPR" to ex kind
+        Append ea to ex va
+        Append 0 to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+    Otherwise if ek is "WHL_COND_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        If item vid of v int is 1
+            Append "WHL_TEST" to ex kind
+            Append ea to ex va
+            Append eb to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "BLK" to ex kind
+            Append eb to ex va
+            Append 1 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "CALL_ARGS"
+        If ed is below ec
+            Append "CALL_ARGS" to ex kind
+            Append ea to ex va
+            Append eb to ex vb
+            Append ec to ex vc
+            Append (ed plus 1) to ex vd
+            Append ee to ex ve
+            Append "" to ex vs
+        End if
+        Set anode to item (eb plus ed minus 1) of n kids
+        Append "EXPR" to ex kind
+        Append anode to ex va
+        Append 0 to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+    Otherwise if ek is "CALL_ENTER"
+        # Pop eb arguments from vst (in reverse order)
+        If length of vst is below eb
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set arg vals to list of whole number ()
+        Set base idx to (length of vst) minus eb
+        Set ai to 1
+        While ai is at most eb
+            Append item (base idx plus ai) of vst to arg vals
+            Increase ai by 1
+        End while
+        Set ai to 1
+        While ai is at most eb
+            Set vst to result of vm pop int with (vst)
+            Increase ai by 1
+        End while
+
+        Increase cfseq by 1
+        Set cfcur to cfseq
+        Set drty to item ea of def rtys
+        Append cfcur to cf id stk
+        Append drty to cf rty stk
+
+        # Bind parameters
+        Set pstart to item ea of def pstart
+        Set pi to 1
+        While pi is at most eb
+            Set pnm to item (pstart plus pi minus 1) of param names
+            Set pty to item (pstart plus pi minus 1) of param tys
+            Set avid to item pi of arg vals
+            If pty is 2 and item avid of v tag is 1
+                Append 2 to v tag
+                Append 0 to v int
+                Append (item avid of v int) divided by 1 to v dec
+                Append "" to v str
+                Set avid to length of v tag
+            End if
+            Append cfcur to env fid
+            Append pnm to env name
+            Append avid to env val
+            Increase pi by 1
+        End while
+
+        Append "CALL_EXIT" to ex kind
+        Append ec to ex va
+        Append 0 to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+        Append "BLK" to ex kind
+        Append item ea of def bodies to ex va
+        Append 1 to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+    Otherwise if ek is "CALL_EXIT"
+        Set cf id stk to result of vm pop int with (cf id stk)
+        Set cf rty stk to result of vm pop int with (cf rty stk)
+        If ea is 1
+            Say "FLOWVM_ERR:F3001:Function ended without returning a value"
+            Halt
+        End if
+    Otherwise if ek is "RETV_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set rvid to item (length of vst) of vst
+        Set cur rty to item (length of cf rty stk) of cf rty stk
+        If cur rty is 2 and item rvid of v tag is 1
+            Set vst to result of vm pop int with (vst)
+            Append 2 to v tag
+            Append 0 to v int
+            Append (item rvid of v int) divided by 1 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        End if
+        # Unwind to CALL_EXIT
+        While length of ex kind is greater than 0
+            Set utop to length of ex kind
+            Set uk to item utop of ex kind
+            Set ex kind to result of vm pop str with (ex kind)
+            Set ex va to result of vm pop int with (ex va)
+            Set ex vb to result of vm pop int with (ex vb)
+            Set ex vc to result of vm pop int with (ex vc)
+            Set ex vd to result of vm pop int with (ex vd)
+            Set ex ve to result of vm pop int with (ex ve)
+            Set ex vs to result of vm pop str with (ex vs)
+            If uk is "CALL_EXIT"
+                Set cf id stk to result of vm pop int with (cf id stk)
+                Set cf rty stk to result of vm pop int with (cf rty stk)
+                Break
+            End if
+        End while
+    Otherwise if ek is "EXPR"
+        Set eop to item ea of n op
+        If eop is 1
+            Append 1 to v tag
+            Append item ea of n num to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 2
+            Append 2 to v tag
+            Append 0 to v int
+            Append (item ea of n num) divided by 1000000 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 3
+            Append 3 to v tag
+            Append 0 to v int
+            Append 0.0 to v dec
+            Append item ea of n str to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 4
+            Append 4 to v tag
+            Append 1 to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 5
+            Append 4 to v tag
+            Append 0 to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 6
+            Append 5 to v tag
+            Append 0 to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if eop is 7
+            Set vname to item ea of n str
+            Set cur cf to item (length of cf id stk) of cf id stk
+            Set fvid to 0
+            Set ei to length of env fid
+            While ei is at least 1
+                If item ei of env fid is cur cf and item ei of env name is vname
+                    Set fvid to item ei of env val
+                    Break
+                End if
+                Decrease ei by 1
+            End while
+            If fvid is 0
+                Say "FLOWVM_ERR:F3001:Undefined variable"
+                Halt
+            End if
+            Append fvid to vst
+        Otherwise if eop is 8
+            Set didx to result of vm find str with (def names, item ea of n str)
+            Append "CALL_ENTER" to ex kind
+            Append didx to ex va
+            Append item ea of n vb to ex vb
+            Append 1 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            If item ea of n vb is greater than 0
+                Append "CALL_ARGS" to ex kind
+                Append didx to ex va
+                Append item ea of n va to ex vb
+                Append item ea of n vb to ex vc
+                Append 1 to ex vd
+                Append 1 to ex ve
+                Append "" to ex vs
+            End if
+        Otherwise if eop is 9
+            Append "LIST_BUILD" to ex kind
+            Append item ea of n vc to ex va
+            Append item ea of n vb to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            If item ea of n vb is greater than 0
+                Append "LIST_ELEMS" to ex kind
+                Append item ea of n vc to ex va
+                Append item ea of n va to ex vb
+                Append item ea of n vb to ex vc
+                Append 1 to ex vd
+                Append 0 to ex ve
+                Append "" to ex vs
+            End if
+        Otherwise if eop is 10
+            Append "ITEM_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is 11
+            Append "LEN_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is 12
+            Append "BYTE_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is 16
+            # Short-circuit OR
+            Append "OR_MID" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is 17
+            # Short-circuit AND
+            Append "AND_MID" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is 18
+            Append "NOT_POST" to ex kind
+            Append 0 to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        Otherwise if eop is at least 19 and eop is at most 29
+            Append "BIN_POST" to ex kind
+            Append eop to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n vb to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+            Append "EXPR" to ex kind
+            Append item ea of n va to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "LIST_ELEMS"
+        If ed is below ec
+            Append "LIST_ELEMS" to ex kind
+            Append ea to ex va
+            Append eb to ex vb
+            Append ec to ex vc
+            Append (ed plus 1) to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+        Set enode to item (eb plus ed minus 1) of n kids
+        Append "EXPR" to ex kind
+        Append enode to ex va
+        Append 0 to ex vb
+        Append 0 to ex vc
+        Append 0 to ex vd
+        Append 0 to ex ve
+        Append "" to ex vs
+    Otherwise if ek is "LIST_BUILD"
+        If length of vst is below eb
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Increase lseq by 1
+        Set lidcur to lseq
+        Set base idx to (length of vst) minus eb
+        Set ei to 1
+        While ei is at most eb
+            Set evid to item (base idx plus ei) of vst
+            If ea is 2 and item evid of v tag is 1
+                Append 2 to v tag
+                Append 0 to v int
+                Append (item evid of v int) divided by 1 to v dec
+                Append "" to v str
+                Set evid to length of v tag
+            End if
+            Append lidcur to lowner
+            Append evid to lelem
+            Increase ei by 1
+        End while
+        Set ei to 1
+        While ei is at most eb
+            Set vst to result of vm pop int with (vst)
+            Increase ei by 1
+        End while
+        Append (ea plus 5) to v tag
+        Append lidcur to v int
+        Append 0.0 to v dec
+        Append "" to v str
+        Append (length of v tag) to vst
+    Otherwise if ek is "ITEM_POST"
+        If length of vst is below 2
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set lvid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set ivid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set idx to item ivid of v int
+        Set lid to item lvid of v int
+        If idx is below 1
+            Say "FLOWVM_ERR:F3002:List index out of bounds"
+            Halt
+        End if
+        Set seen to 0
+        Set found vid to 0
+        Set li to 1
+        Set llim to length of lowner
+        While li is at most llim
+            If item li of lowner is lid
+                Increase seen by 1
+                If seen is idx
+                    Set found vid to item li of lelem
+                    Break
+                End if
+            End if
+            Increase li by 1
+        End while
+        If found vid is 0
+            Say "FLOWVM_ERR:F3002:List index out of bounds"
+            Halt
+        End if
+        Append found vid to vst
+    Otherwise if ek is "LEN_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set vt to item vid of v tag
+        If vt is 3
+            Append 1 to v tag
+            Set sitem to item vid of v str
+            Append (length of sitem) to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise if vt is at least 6
+            Set lid to item vid of v int
+            Set cnt to 0
+            Set li to 1
+            Set llim to length of lowner
+            While li is at most llim
+                If item li of lowner is lid
+                    Increase cnt by 1
+                End if
+                Increase li by 1
+            End while
+            Append 1 to v tag
+            Append cnt to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        Otherwise
+            Say "FLOWVM_ERR:F3001:Length requires list or text"
+            Halt
+        End if
+    Otherwise if ek is "BYTE_POST"
+        If length of vst is below 2
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set tvid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set ivid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set idx to item ivid of v int
+        Set txt to item tvid of v str
+        If idx is below 1 or idx is greater than length of txt
+            Say "FLOWVM_ERR:F3002:Text byte index out of bounds"
+            Halt
+        End if
+        Append 1 to v tag
+        Append (byte idx of txt) to v int
+        Append 0.0 to v dec
+        Append "" to v str
+        Append (length of v tag) to vst
+    Otherwise if ek is "OR_MID"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set lvid to item (length of vst) of vst
+        If item lvid of v int is 0
+            Set vst to result of vm pop int with (vst)
+            Append "EXPR" to ex kind
+            Append ea to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "AND_MID"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set lvid to item (length of vst) of vst
+        If item lvid of v int is 1
+            Set vst to result of vm pop int with (vst)
+            Append "EXPR" to ex kind
+            Append ea to ex va
+            Append 0 to ex vb
+            Append 0 to ex vc
+            Append 0 to ex vd
+            Append 0 to ex ve
+            Append "" to ex vs
+        End if
+    Otherwise if ek is "NOT_POST"
+        If length of vst is below 1
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set vid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set bval to 0
+        If item vid of v int is 0
+            Set bval to 1
+        End if
+        Append 4 to v tag
+        Append bval to v int
+        Append 0.0 to v dec
+        Append "" to v str
+        Append (length of v tag) to vst
+    Otherwise if ek is "BIN_POST"
+        If length of vst is below 2
+            Say "FLOWVM_ERR:F3001:VM stack underflow"
+            Halt
+        End if
+        Set rvid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set lvid to item (length of vst) of vst
+        Set vst to result of vm pop int with (vst)
+        Set lt to item lvid of v tag
+        Set rt to item rvid of v tag
+
+        If ea is 25
+            # Concat (followed by)
+            Set ls to ""
+            If lt is 1
+                Set ls to "" followed by item lvid of v int
+            Otherwise if lt is 2
+                Set ls to "" followed by item lvid of v dec
+            Otherwise if lt is 3
+                Set ls to item lvid of v str
+            Otherwise if lt is 4
+                If item lvid of v int is 1
+                    Set ls to "true"
+                Otherwise
+                    Set ls to "false"
+                End if
+            Otherwise
+                Set ls to "nothing"
+            End if
+            Set rs to ""
+            If rt is 1
+                Set rs to "" followed by item rvid of v int
+            Otherwise if rt is 2
+                Set rs to "" followed by item rvid of v dec
+            Otherwise if rt is 3
+                Set rs to item rvid of v str
+            Otherwise if rt is 4
+                If item rvid of v int is 1
+                    Set rs to "true"
+                Otherwise
+                    Set rs to "false"
+                End if
+            Otherwise
+                Set rs to "nothing"
+            End if
+            Append 3 to v tag
+            Append 0 to v int
+            Append 0.0 to v dec
+            Append (ls followed by rs) to v str
+            Append (length of v tag) to vst
+        Otherwise if lt is 1 and rt is 1
+            Set lv to item lvid of v int
+            Set rv to item rvid of v int
+            If ea is 26
+                Append 1 to v tag
+                Append (lv plus rv) to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            Otherwise if ea is 27
+                Append 1 to v tag
+                Append (lv minus rv) to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            Otherwise if ea is 28
+                Append 1 to v tag
+                Append (lv multiplied by rv) to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            Otherwise if ea is 29
+                If rv is 0
+                    Say "FLOWVM_ERR:F3001:Division by zero"
+                    Halt
+                End if
+                Append 2 to v tag
+                Append 0 to v int
+                Append (lv divided by rv) to v dec
+                Append "" to v str
+            Otherwise
+                Set bres to false
+                If ea is 19
+                    Set bres to lv is rv
+                Otherwise if ea is 20
+                    Set bres to lv is not rv
+                Otherwise if ea is 21
+                    Set bres to lv is greater than rv
+                Otherwise if ea is 22
+                    Set bres to lv is below rv
+                Otherwise if ea is 23
+                    Set bres to lv is at least rv
+                Otherwise if ea is 24
+                    Set bres to lv is at most rv
+                End if
+                Set bv to 0
+                If bres
+                    Set bv to 1
+                End if
+                Append 4 to v tag
+                Append bv to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            End if
+            Append (length of v tag) to vst
+        Otherwise if (lt is 1 or lt is 2) and (rt is 1 or rt is 2)
+            Set ld to item lvid of v dec
+            If lt is 1
+                Set ld to (item lvid of v int) divided by 1
+            End if
+            Set rd to item rvid of v dec
+            If rt is 1
+                Set rd to (item rvid of v int) divided by 1
+            End if
+            If ea is 26
+                Append 2 to v tag
+                Append 0 to v int
+                Append (ld plus rd) to v dec
+                Append "" to v str
+            Otherwise if ea is 27
+                Append 2 to v tag
+                Append 0 to v int
+                Append (ld minus rd) to v dec
+                Append "" to v str
+            Otherwise if ea is 28
+                Append 2 to v tag
+                Append 0 to v int
+                Append (ld multiplied by rd) to v dec
+                Append "" to v str
+            Otherwise if ea is 29
+                If rd is 0.0
+                    Say "FLOWVM_ERR:F3001:Division by zero"
+                    Halt
+                End if
+                Append 2 to v tag
+                Append 0 to v int
+                Append (ld divided by rd) to v dec
+                Append "" to v str
+            Otherwise
+                Set bres to false
+                If ea is 19
+                    Set bres to ld is rd
+                Otherwise if ea is 20
+                    Set bres to ld is not rd
+                Otherwise if ea is 21
+                    Set bres to ld is greater than rd
+                Otherwise if ea is 22
+                    Set bres to ld is below rd
+                Otherwise if ea is 23
+                    Set bres to ld is at least rd
+                Otherwise if ea is 24
+                    Set bres to ld is at most rd
+                End if
+                Set bv to 0
+                If bres
+                    Set bv to 1
+                End if
+                Append 4 to v tag
+                Append bv to v int
+                Append 0.0 to v dec
+                Append "" to v str
+            End if
+            Append (length of v tag) to vst
+        Otherwise
+            # Text / Boolean / Nothing equality
+            Set eq to false
+            If lt is rt
+                If lt is 3
+                    Set eq to (item lvid of v str) is (item rvid of v str)
+                Otherwise if lt is 4
+                    Set eq to (item lvid of v int) is (item rvid of v int)
+                Otherwise if lt is 5
+                    Set eq to true
+                End if
+            End if
+            Set bres to eq
+            If ea is 20
+                Set bres to not eq
+            End if
+            Set bv to 0
+            If bres
+                Set bv to 1
+            End if
+            Append 4 to v tag
+            Append bv to v int
+            Append 0.0 to v dec
+            Append "" to v str
+            Append (length of v tag) to vst
+        End if
+    End if
+End while
+Say "FLOWVM_OUT_END"
