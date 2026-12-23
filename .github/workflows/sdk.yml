@@ -39,6 +39,43 @@ jobs:
         run: |
           sh sdk/build-sdk.sh --verify --out-dir target/sdk-pure-flow
           sh sdk/clean-install-test.sh --bundle target/sdk-pure-flow/Flow-1.0.0-x86_64-unknown-linux-gnu.zip
+      - name: Verify pure-Flow Windows PE32+ native executables (Windows 10 / 11)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $workDir = Join-Path $PWD "target\winpe-ci"
+          New-Item -ItemType Directory -Force -Path $workDir | Out-Null
+          $compilerImg = Join-Path $workDir "flowc_win64.flowb"
+          & ".\target\release\flow.exe" build compiler/flowc_win64.flow --collections -o $compilerImg
+          if ($LASTEXITCODE) { throw 'Failed to build flowc_win64.flow' }
+          foreach ($name in @('hello', 'factorial')) {
+            $srcPath = "examples/$name.flow"
+            $lines = Get-Content -Path $srcPath
+            $payload = "native-win64`n0`n$($lines.Count)`n" + ($lines -join "`n") + "`n"
+            $out = $payload | & ".\target\release\flowvm.exe" $compilerImg --budget 50000000
+            if ($LASTEXITCODE) { throw "flowc_win64 failed for $name" }
+            $hex = (($out | Out-String) -replace '(?s).*FLOW_PE_HEX_BEGIN\r?\n(.*?)\r?\nFLOW_PE_HEX_END.*', '$1') -replace '\s+', ''
+            $bytes = [byte[]]::new($hex.Length / 2)
+            for ($i = 0; $i -lt $bytes.Length; $i++) {
+              $bytes[$i] = [Convert]::ToByte($hex.Substring($i * 2, 2), 16)
+            }
+            $exePath = Join-Path $workDir "$name.exe"
+            [IO.File]::WriteAllBytes($exePath, $bytes)
+            $expected = (& ".\target\release\flow.exe" run $srcPath | Out-String)
+            if ($LASTEXITCODE) { throw "flow run failed for $name" }
+            $origPath = $env:PATH
+            try {
+              $env:PATH = (($env:PATH -split ';') | Where-Object { $_ -and $_ -notmatch '(?i)(cargo|rustup|rustc)' }) -join ';'
+              $actual = (& $exePath | Out-String)
+              if ($LASTEXITCODE) { throw "$name.exe exited with $LASTEXITCODE" }
+            } finally {
+              $env:PATH = $origPath
+            }
+            if ($actual -ne $expected) {
+              throw "Stdout mismatch for $name.exe: expected=[$expected] actual=[$actual]"
+            }
+            Write-Host "Verified native Windows PE32+ $name.exe ($($bytes.Length) bytes)"
+          }
       - name: Build and verify Windows installer (Windows 10 / 11)
         if: runner.os == 'Windows'
         shell: pwsh
