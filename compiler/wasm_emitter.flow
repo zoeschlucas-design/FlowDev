@@ -1,0 +1,737 @@
+# Flow Pure-Flow WebAssembly Binary Emitter written in Flow
+# Lowers a checked canonical preorder IR stream directly into a standalone
+# WebAssembly 1.0 (.wasm) binary module matching web/flow-web-runtime.js
+# (exports: run () -> i32, memory, length global i32; zero imports).
+
+Define wm hex digit with n as whole number returning text
+    If n is 0
+        Return "0"
+    Otherwise if n is 1
+        Return "1"
+    Otherwise if n is 2
+        Return "2"
+    Otherwise if n is 3
+        Return "3"
+    Otherwise if n is 4
+        Return "4"
+    Otherwise if n is 5
+        Return "5"
+    Otherwise if n is 6
+        Return "6"
+    Otherwise if n is 7
+        Return "7"
+    Otherwise if n is 8
+        Return "8"
+    Otherwise if n is 9
+        Return "9"
+    Otherwise if n is 10
+        Return "a"
+    Otherwise if n is 11
+        Return "b"
+    Otherwise if n is 12
+        Return "c"
+    Otherwise if n is 13
+        Return "d"
+    Otherwise if n is 14
+        Return "e"
+    End if
+    Return "f"
+End definition
+
+Define wm hex u8 with n as whole number returning text
+    Set hi to 0
+    Set rem to n
+    If rem is at least 128
+        Increase hi by 8
+        Decrease rem by 128
+    End if
+    If rem is at least 64
+        Increase hi by 4
+        Decrease rem by 64
+    End if
+    If rem is at least 32
+        Increase hi by 2
+        Decrease rem by 32
+    End if
+    If rem is at least 16
+        Increase hi by 1
+        Decrease rem by 16
+    End if
+    Return result of wm hex digit with (hi) followed by result of wm hex digit with (rem)
+End definition
+
+Define wm half pow2 with p as whole number returning whole number
+    Set cur to 1
+    While cur multiplied by 2 is below p
+        Set cur to cur multiplied by 2
+    End while
+    Return cur
+End definition
+
+Define wm div128 with n as whole number returning whole number
+    If n is below 128
+        Return 0
+    End if
+    Set quot to 0
+    Set rem to n
+    Set bit to 1
+    Set step to 128
+    While step is at most rem
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than rem
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    While bit is greater than 0
+        If rem is at least step
+            Decrease rem by step
+            Increase quot by bit
+        End if
+        If bit is 1
+            Break
+        End if
+        Set bit to result of wm half pow2 with (bit)
+        Set step to bit multiplied by 128
+    End while
+    Return quot
+End definition
+
+Define wm uleb with n as whole number returning text
+    Set x to n
+    Set out to ""
+    While x is at least 128
+        Set q to result of wm div128 with (x)
+        Set b to x minus q multiplied by 128
+        Set out to out followed by result of wm hex u8 with (b plus 128)
+        Set x to q
+    End while
+    Return out followed by result of wm hex u8 with (x)
+End definition
+
+Define wm sleb with n as whole number returning text
+    Set out to ""
+    If n is at least 0
+        Set x to n
+        While true
+            Set q to result of wm div128 with (x)
+            Set b to x minus q multiplied by 128
+            If q is 0 and b is below 64
+                Set out to out followed by result of wm hex u8 with (b)
+                Break
+            End if
+            Set out to out followed by result of wm hex u8 with (b plus 128)
+            Set x to q
+        End while
+        Return out
+    End if
+    # Overflow-safe signed LEB128 for negative i64 (including i64::MIN):
+    # p = -(n + 1) >= 0; n & 127 = 127 - (p mod 128); n >> 7 = -1 - floor(p / 128)
+    Set p to 0 minus (n plus 1)
+    While true
+        Set q to result of wm div128 with (p)
+        Set b to 127 minus (p minus q multiplied by 128)
+        If q is 0 and b is at least 64
+            Set out to out followed by result of wm hex u8 with (b)
+            Break
+        End if
+        Set out to out followed by result of wm hex u8 with (b plus 128)
+        Set p to q
+    End while
+    Return out
+End definition
+
+Define wm parse int with s as text returning whole number
+    Set len to length of s
+    If len is 0
+        Return 0
+    End if
+    Set idx to 1
+    Set neg to false
+    If byte 1 of s is 45
+        Set neg to true
+        Set idx to 2
+    End if
+    Set acc to 0
+    While idx is at most len
+        Set d to (byte idx of s) minus 48
+        If neg
+            Set acc to acc multiplied by 10 minus d
+        Otherwise
+            Set acc to acc multiplied by 10 plus d
+        End if
+        Increase idx by 1
+    End while
+    Return acc
+End definition
+
+Define wm str hex with s as text returning text
+    Set len to length of s
+    Set out to ""
+    Set i to 1
+    While i is at most len
+        Set out to out followed by result of wm hex u8 with (byte i of s)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define wm div2 with n as whole number returning whole number
+    If n is below 2
+        Return 0
+    End if
+    Set quot to 0
+    Set rem to n
+    Set bit to 1
+    Set step to 2
+    While step is at most rem
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than rem
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    While bit is greater than 0
+        If rem is at least step
+            Decrease rem by step
+            Increase quot by bit
+        End if
+        If bit is 1
+            Break
+        End if
+        Set bit to result of wm half pow2 with (bit)
+        Set step to bit multiplied by 2
+    End while
+    Return quot
+End definition
+
+Define wm section with id as whole number and body hex as text returning text
+    Set blen to result of wm div2 with (length of body hex)
+    Return result of wm hex u8 with (id) followed by result of wm uleb with (blen) followed by body hex
+End definition
+
+Define wm i32 const with x as whole number returning text
+    Return "41" followed by result of wm sleb with (x)
+End definition
+
+Define wm i64 const with x as whole number returning text
+    Return "42" followed by result of wm sleb with (x)
+End definition
+
+Define wm local op with opc as whole number and idx as whole number returning text
+    Return result of wm hex u8 with (opc) followed by result of wm uleb with (idx)
+End definition
+
+Define wm fail cond with code as whole number returning text
+    Return "0440" followed by result of wm i32 const with (code) followed by "0f0b"
+End definition
+
+Define wm tick with unused as whole number returning text
+    Return "200050" followed by result of wm fail cond with (3008) followed by "200042017d2100"
+End definition
+
+Define wm copy code with unused as whole number returning text
+    # LIMIT = 4194304 (4 << 20)
+    Return "21052104200620056a" followed by result of wm i32 const with (4194304) followed by "4b" followed by result of wm fail cond with (3008) followed by "200620042005fc0a0000200620056a2106"
+End definition
+
+Define wm digits code with unused as whole number returning text
+    # POOL = 4194336 (LIMIT + 32)
+    Set p1 to "2201210220014200530440420020017d21020b"
+    Set p2 to result of wm i32 const with (4194336)
+    Set p3 to "21040340200441016b22042002420a82a741306a3a00002002420a80220250450d000b20014200530440200441016b2204412d3a00000b2004"
+    Set p4 to result of wm i32 const with (4194336)
+    Return p1 followed by p2 followed by p3 followed by p4 followed by "20046b"
+End definition
+
+# State layout (list of text):
+#   1: status ("OK" or "ERR")
+#   2: cur (next IR index) / or err code
+#   3: code hex / or err line
+#   4: data hex / or err col
+#   5: data len / or err msg
+#   6: local count (allocated user/loop i64 locals; index = count + 6)
+#   7: var count
+#   8..: triples of (var_name, local_idx, var_ty)
+
+Define wm err with code as text and ln as text and cl as text and msg as text returning list of text
+    Set s to list of text ("ERR", code, ln, cl, msg)
+    Return s
+End definition
+
+Define wm rebuild state with cur as whole number and cd as text and dt as text and dlen as whole number and lcnt as whole number and old as list of text returning list of text
+    Set ns to list of text ("OK", "" followed by cur, cd, dt, "" followed by dlen, "" followed by lcnt, item 7 of old)
+    Set n to length of old
+    Set i to 8
+    While i is at most n
+        Append item i of old to ns
+        Increase i by 1
+    End while
+    Return ns
+End definition
+
+Define wm put cur with st as list of text and cur as whole number returning list of text
+    Return result of wm rebuild state with (cur, item 3 of st, item 4 of st, result of wm parse int with (item 5 of st), result of wm parse int with (item 6 of st), st)
+End definition
+
+Define wm push code with st as list of text and chunk as text returning list of text
+    Return result of wm rebuild state with (result of wm parse int with (item 2 of st), (item 3 of st) followed by chunk, item 4 of st, result of wm parse int with (item 5 of st), result of wm parse int with (item 6 of st), st)
+End definition
+
+Define wm push lit hex with st as list of text and lit hex as text and lit len as whole number returning list of text
+    Set dlen to result of wm parse int with (item 5 of st)
+    Set offset to 4194336 plus dlen
+    Set cd to (item 3 of st) followed by result of wm i32 const with (offset) followed by result of wm i32 const with (lit len)
+    Set dt to (item 4 of st) followed by lit hex
+    Return result of wm rebuild state with (result of wm parse int with (item 2 of st), cd, dt, dlen plus lit len, result of wm parse int with (item 6 of st), st)
+End definition
+
+Define wm find var idx with st as list of text and nm as text returning whole number
+    Set vcnt to result of wm parse int with (item 7 of st)
+    Set i to 0
+    While i is below vcnt
+        Set base to 8 plus i multiplied by 3
+        If item base of st is nm
+            Return result of wm parse int with (item (base plus 1) of st)
+        End if
+        Increase i by 1
+    End while
+    Return 0
+End definition
+
+Define wm find var ty with st as list of text and nm as text returning whole number
+    Set vcnt to result of wm parse int with (item 7 of st)
+    Set i to 0
+    While i is below vcnt
+        Set base to 8 plus i multiplied by 3
+        If item base of st is nm
+            Return result of wm parse int with (item (base plus 2) of st)
+        End if
+        Increase i by 1
+    End while
+    Return 0
+End definition
+
+Define wm alloc local with st as list of text returning list of text
+    Set lcnt to result of wm parse int with (item 6 of st) plus 1
+    Return result of wm rebuild state with (result of wm parse int with (item 2 of st), item 3 of st, item 4 of st, result of wm parse int with (item 5 of st), lcnt, st)
+End definition
+
+Define wm push var with st as list of text and nm as text and lidx as whole number and vty as whole number returning list of text
+    Set vcnt to result of wm parse int with (item 7 of st) plus 1
+    Set ns to list of text ("OK", item 2 of st, item 3 of st, item 4 of st, item 5 of st, item 6 of st, "" followed by vcnt)
+    Set n to length of st
+    Set i to 8
+    While i is at most n
+        Append item i of st to ns
+        Increase i by 1
+    End while
+    Append nm to ns
+    Append "" followed by lidx to ns
+    Append "" followed by vty to ns
+    Return ns
+End definition
+
+Define wm expr ty with ir as list of text and pos as whole number and st as list of text returning whole number
+    Set tag to item pos of ir
+    If tag is "E_WHL"
+        Return 1
+    Otherwise if tag is "E_TRU" or tag is "E_FLS"
+        Return 4
+    Otherwise if tag is "E_TXT"
+        Return 3
+    Otherwise if tag is "E_RD"
+        Return result of wm find var ty with (st, item (pos plus 3) of ir)
+    Otherwise if tag is "E_OP"
+        Set opc to result of wm parse int with (item (pos plus 3) of ir)
+        If opc is at least 16 and opc is at most 24
+            Return 4
+        Otherwise if opc is 25
+            Return 3
+        Otherwise if opc is at least 26 and opc is at most 28
+            Return 1
+        End if
+        Return 0
+    End if
+    Return 0
+End definition
+
+Define wm emit expr with ir as list of text and st as list of text returning list of text
+    If item 1 of st is "ERR"
+        Return st
+    End if
+    Set cur to result of wm parse int with (item 2 of st)
+    Set tag to item cur of ir
+    Set ln to item (cur plus 1) of ir
+    Set cl to item (cur plus 2) of ir
+    Set ety to result of wm expr ty with (ir, cur, st)
+    If ety is not 1 and ety is not 4
+        Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+    End if
+    Set st to result of wm push code with (st, result of wm tick with (0))
+    If tag is "E_WHL"
+        Set v to result of wm parse int with (item (cur plus 3) of ir)
+        Set st to result of wm put cur with (st, cur plus 4)
+        Return result of wm push code with (st, result of wm i64 const with (v))
+    Otherwise if tag is "E_TRU"
+        Set st to result of wm put cur with (st, cur plus 3)
+        Return result of wm push code with (st, result of wm i64 const with (1))
+    Otherwise if tag is "E_FLS"
+        Set st to result of wm put cur with (st, cur plus 3)
+        Return result of wm push code with (st, result of wm i64 const with (0))
+    Otherwise if tag is "E_RD"
+        Set nm to item (cur plus 3) of ir
+        Set lidx to result of wm find var idx with (st, nm)
+        If lidx is 0
+            Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+        End if
+        Set st to result of wm put cur with (st, cur plus 4)
+        Return result of wm push code with (st, result of wm local op with (32, lidx))
+    Otherwise if tag is "E_OP"
+        Set opc to result of wm parse int with (item (cur plus 3) of ir)
+        Set st to result of wm put cur with (st, cur plus 4)
+        Set st to result of wm emit expr with (ir, st)
+        If item 1 of st is "ERR"
+            Return st
+        End if
+        If opc is 18
+            # Not
+            Return result of wm push code with (st, "50ad")
+        Otherwise if opc is 17
+            # And
+            Set st to result of wm push code with (st, "a7047e")
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set st to result of wm push code with (st, "05" followed by result of wm i64 const with (0) followed by "0b")
+            Return st
+        Otherwise if opc is 16
+            # Or
+            Set st to result of wm push code with (st, "a7047e" followed by result of wm i64 const with (1) followed by "05")
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Return result of wm push code with (st, "0b")
+        Otherwise if opc is 28
+            # Times with overflow check
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set m1 to "2102220120027e21032002504504402002427f5104402001"
+            Set m2 to result of wm i64 const with (-9223372036854775808)
+            Set m3 to "51" followed by result of wm fail cond with (3001)
+            Set m4 to "05200320027f200152" followed by result of wm fail cond with (3001) followed by "0b0b2003"
+            Return result of wm push code with (st, m1 followed by m2 followed by m3 followed by m4)
+        Otherwise if opc is 26 or opc is 27
+            # Plus (26) / Minus (27) with overflow check
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set opc hex to "7c"
+            Set xor rhs to "03"
+            If opc is 27
+                Set opc hex to "7d"
+                Set xor rhs to "01"
+            End if
+            Set p1 to "210222012002" followed by opc hex followed by "21032001200385200220" followed by xor rhs followed by "8583420053"
+            Set p2 to result of wm fail cond with (3001) followed by "2003"
+            Return result of wm push code with (st, p1 followed by p2)
+        Otherwise
+            # Comparisons: Eq=19(51), Ne=20(52), Gt=21(55), Lt=22(53), Ge=23(59), Le=24(57)
+            Set cmp hex to ""
+            If opc is 19
+                Set cmp hex to "51"
+            Otherwise if opc is 20
+                Set cmp hex to "52"
+            Otherwise if opc is 21
+                Set cmp hex to "55"
+            Otherwise if opc is 22
+                Set cmp hex to "53"
+            Otherwise if opc is 23
+                Set cmp hex to "59"
+            Otherwise if opc is 24
+                Set cmp hex to "57"
+            Otherwise
+                Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+            End if
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Return result of wm push code with (st, cmp hex followed by "ad")
+        End if
+    End if
+    Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+End definition
+
+Define wm emit out part with ir as list of text and st as list of text returning list of text
+    If item 1 of st is "ERR"
+        Return st
+    End if
+    Set cur to result of wm parse int with (item 2 of st)
+    Set tag to item cur of ir
+    Set ln to item (cur plus 1) of ir
+    Set cl to item (cur plus 2) of ir
+    If tag is "E_OP"
+        Set opc to result of wm parse int with (item (cur plus 3) of ir)
+        If opc is 25
+            # Concat
+            Set st to result of wm push code with (st, result of wm tick with (0))
+            Set st to result of wm put cur with (st, cur plus 4)
+            Set st to result of wm emit out part with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Return result of wm emit out part with (ir, st)
+        End if
+    End if
+    If tag is "E_TXT"
+        Set tlen to result of wm parse int with (item (cur plus 3) of ir)
+        Set thex to item (cur plus 4) of ir
+        Set st to result of wm put cur with (st, cur plus 5)
+        Set st to result of wm push code with (st, result of wm tick with (0))
+        Set st to result of wm push lit hex with (st, thex, tlen)
+        Return result of wm push code with (st, result of wm copy code with (0))
+    Otherwise if tag is "E_WHL"
+        Set txt to item (cur plus 3) of ir
+        Set st to result of wm put cur with (st, cur plus 4)
+        Set st to result of wm push code with (st, result of wm tick with (0))
+        Set st to result of wm push lit hex with (st, result of wm str hex with (txt), length of txt)
+        Return result of wm push code with (st, result of wm copy code with (0))
+    Otherwise if tag is "E_TRU"
+        Set st to result of wm put cur with (st, cur plus 3)
+        Set st to result of wm push code with (st, result of wm tick with (0))
+        Set st to result of wm push lit hex with (st, "74727565", 4)
+        Return result of wm push code with (st, result of wm copy code with (0))
+    Otherwise if tag is "E_FLS"
+        Set st to result of wm put cur with (st, cur plus 3)
+        Set st to result of wm push code with (st, result of wm tick with (0))
+        Set st to result of wm push lit hex with (st, "66616c7365", 5)
+        Return result of wm push code with (st, result of wm copy code with (0))
+    End if
+    Set ety to result of wm expr ty with (ir, cur, st)
+    Set st to result of wm emit expr with (ir, st)
+    If item 1 of st is "ERR"
+        Return st
+    End if
+    If ety is 4
+        Set st to result of wm push code with (st, "a70440")
+        Set st to result of wm push lit hex with (st, "74727565", 4)
+        Set st to result of wm push code with (st, result of wm copy code with (0) followed by "05")
+        Set st to result of wm push lit hex with (st, "66616c7365", 5)
+        Return result of wm push code with (st, result of wm copy code with (0) followed by "0b")
+    Otherwise if ety is 1
+        Return result of wm push code with (st, result of wm digits code with (0) followed by result of wm copy code with (0))
+    End if
+    Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+End definition
+
+Define wm emit block with ir as list of text and st as list of text and ldepth as whole number returning list of text
+    If item 1 of st is "ERR"
+        Return st
+    End if
+    Set cur to result of wm parse int with (item 2 of st)
+    If item cur of ir is not "BLK"
+        Return result of wm err with ("4001", "1", "1", "Expected BLK tag in IR")
+    End if
+    Set scnt to result of wm parse int with (item (cur plus 1) of ir)
+    Set st to result of wm put cur with (st, cur plus 2)
+    Repeat scnt times
+        If item 1 of st is "ERR"
+            Return st
+        End if
+        Set st to result of wm push code with (st, result of wm tick with (0))
+        Set cur to result of wm parse int with (item 2 of st)
+        Set tag to item cur of ir
+        Set ln to item (cur plus 1) of ir
+        Set cl to item (cur plus 2) of ir
+        If tag is "S_SET"
+            Set nm to item (cur plus 3) of ir
+            Set vty to result of wm parse int with (item (cur plus 4) of ir)
+            If vty is not 1 and vty is not 4
+                Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+            End if
+            Set st to result of wm put cur with (st, cur plus 5)
+            Set st to result of wm emit expr with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set lidx to result of wm find var idx with (st, nm)
+            If lidx is 0
+                Set st to result of wm alloc local with (st)
+                Set lidx to result of wm parse int with (item 6 of st) plus 6
+                Set st to result of wm push var with (st, nm, lidx, vty)
+            End if
+            Set st to result of wm push code with (st, result of wm local op with (33, lidx))
+        Otherwise if tag is "S_SAY"
+            Set st to result of wm put cur with (st, cur plus 3)
+            Set st to result of wm push code with (st, "23002106")
+            Set st to result of wm emit out part with (ir, st)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set st to result of wm push lit hex with (st, "0a", 1)
+            Set st to result of wm push code with (st, result of wm copy code with (0) followed by "20062400")
+        Otherwise if tag is "S_IF"
+            Set acnt to result of wm parse int with (item (cur plus 3) of ir)
+            Set st to result of wm put cur with (st, cur plus 4)
+            Set st to result of wm push code with (st, "0240")
+            Repeat acnt times
+                If item 1 of st is "ERR"
+                    Return st
+                End if
+                Set acur to result of wm parse int with (item 2 of st)
+                # S_ARM <hasc>
+                Set hasc to item (acur plus 1) of ir
+                Set st to result of wm put cur with (st, acur plus 2)
+                If hasc is "1"
+                    Set st to result of wm emit expr with (ir, st)
+                    If item 1 of st is "ERR"
+                        Return st
+                    End if
+                    Set st to result of wm push code with (st, "a70440")
+                    Set st to result of wm emit block with (ir, st, ldepth plus 2)
+                    If item 1 of st is "ERR"
+                        Return st
+                    End if
+                    Set st to result of wm push code with (st, "0c010b")
+                Otherwise
+                    Set st to result of wm emit block with (ir, st, ldepth plus 1)
+                    If item 1 of st is "ERR"
+                        Return st
+                    End if
+                End if
+            End repeat
+            Set st to result of wm push code with (st, "0b")
+        Otherwise if tag is "S_REP" or tag is "S_WHL"
+            Set rep mode to tag is "S_REP"
+            Set st to result of wm put cur with (st, cur plus 3)
+            Set st to result of wm alloc local with (st)
+            Set counter to result of wm parse int with (item 6 of st) plus 6
+            If rep mode
+                Set st to result of wm emit expr with (ir, st)
+                If item 1 of st is "ERR"
+                    Return st
+                End if
+                Set st to result of wm push code with (st, result of wm local op with (34, counter) followed by "420053" followed by result of wm fail cond with (3005))
+            End if
+            Set st to result of wm push code with (st, "02400340")
+            If rep mode
+                Set st to result of wm push code with (st, result of wm local op with (32, counter) followed by "500d01" followed by result of wm local op with (32, counter) followed by "42017d" followed by result of wm local op with (33, counter))
+            Otherwise
+                Set st to result of wm emit expr with (ir, st)
+                If item 1 of st is "ERR"
+                    Return st
+                End if
+                Set st to result of wm push code with (st, "500d01")
+            End if
+            Set st to result of wm push code with (st, result of wm tick with (0))
+            Set st to result of wm emit block with (ir, st, 0)
+            If item 1 of st is "ERR"
+                Return st
+            End if
+            Set st to result of wm push code with (st, "0c000b0b")
+        Otherwise if tag is "S_BRK"
+            Set st to result of wm put cur with (st, cur plus 3)
+            Set st to result of wm push code with (st, result of wm local op with (12, ldepth plus 1))
+        Otherwise if tag is "S_CNT"
+            Set st to result of wm put cur with (st, cur plus 3)
+            Set st to result of wm push code with (st, result of wm local op with (12, ldepth))
+        Otherwise if tag is "S_HLT"
+            Set st to result of wm put cur with (st, cur plus 3)
+            Set st to result of wm push code with (st, "41000f")
+        Otherwise
+            Return result of wm err with ("5002", ln, cl, "Unsupported WebAssembly preview operation. Use flow run for this program.")
+        End if
+    End repeat
+    Return st
+End definition
+
+Define wm ceil pages with n as whole number returning whole number
+    Set pages to 0
+    Set rem to n
+    While rem is greater than 0
+        Increase pages by 1
+        If rem is at most 65536
+            Break
+        End if
+        Decrease rem by 65536
+    End while
+    Return pages
+End definition
+
+Define emit wasm with ir as list of text and budget as whole number
+    Set total to length of ir
+    If total is below 3
+        Say "FLOW_ERR:4001:1:1:Empty IR stream"
+        Return
+    End if
+    If item 1 of ir is not "OK"
+        Say "FLOW_ERR:" followed by item 2 of ir followed by ":" followed by item 3 of ir followed by ":" followed by item 4 of ir followed by ":" followed by item 5 of ir
+        Return
+    End if
+    Set def count to result of wm parse int with (item 3 of ir)
+    If def count is greater than 0
+        Say "FLOW_ERR:5002:1:1:Unsupported WebAssembly preview operation. Use flow run for this program."
+        Return
+    End if
+    Set init code to result of wm i64 const with (budget) followed by "210041002400"
+    Set st to list of text ("OK", "4", init code, "", "0", "0", "0")
+    Set st to result of wm emit block with (ir, st, 0)
+    If item 1 of st is "ERR"
+        Say "FLOW_ERR:" followed by item 2 of st followed by ":" followed by item 3 of st followed by ":" followed by item 4 of st followed by ":" followed by item 5 of st
+        Return
+    End if
+    Set st to result of wm push code with (st, "41000b")
+    Set code hex to item 3 of st
+    Set data hex to item 4 of st
+    Set data len to result of wm parse int with (item 5 of st)
+    Set lcnt to result of wm parse int with (item 6 of st)
+
+    # Assemble Wasm 1.0 module
+    Set out to "0061736d01000000"
+    # Section 1: Type [() -> i32]
+    Set out to out followed by result of wm section with (1, "016000017f")
+    # Section 3: Function [0]
+    Set out to out followed by result of wm section with (3, "0100")
+    # Section 5: Memory [min=pages, max=pages]
+    Set pages to result of wm ceil pages with (4194336 plus data len)
+    Set mem body to "0101" followed by result of wm uleb with (pages) followed by result of wm uleb with (pages)
+    Set out to out followed by result of wm section with (5, mem body)
+    # Section 6: Global [mut i32 = 0]
+    Set out to out followed by result of wm section with (6, "017f0141000b")
+    # Section 7: Export ["run"=func 0, "memory"=mem 0, "length"=global 0]
+    Set out to out followed by result of wm section with (7, "030372756e0000066d656d6f72790200066c656e6774680300")
+    # Section 10: Code
+    Set body hex to "03047e037f" followed by result of wm uleb with (lcnt) followed by "7e" followed by code hex
+    Set body len to result of wm div2 with (length of body hex)
+    Set code sec to "01" followed by result of wm uleb with (body len) followed by body hex
+    Set out to out followed by result of wm section with (10, code sec)
+    # Section 11: Data [active mem 0 at i32.const 4194336]
+    Set data sec to "010041" followed by result of wm sleb with (4194336) followed by "0b" followed by result of wm uleb with (data len) followed by data hex
+    Set out to out followed by result of wm section with (11, data sec)
+
+    Say "WASM_HEX_BEGIN"
+    Say out
+    Say "WASM_HEX_END"
+End definition
+
+Define hex u8 with n as whole number returning text
+    Return result of wm hex u8 with (n)
+End definition
+
+Define parse int str with s as text returning whole number
+    Return result of wm parse int with (s)
+End definition

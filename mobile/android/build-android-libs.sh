@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Build libflow.so for Android (arm64-v8a & x86_64) and place them into
+# Build libflow.so for Android (arm64-v8a & x86_64) directly from the zero-Rust
+# C99 runtime (runtime/c_embed/*.c) and place them into
 # mobile/android/flow-android/src/main/jniLibs/<abi>/libflow.so.
 #
-# Prerequisites:
+# Prerequisites (zero Rust / zero Cargo):
 #   - Android NDK r26+ with ANDROID_NDK_HOME set
-#   - Rust Android targets installed:
-#       rustup target add aarch64-linux-android x86_64-linux-android
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+C_EMBED_DIR="$REPO_ROOT/runtime/c_embed"
 JNI_LIBS_DIR="$SCRIPT_DIR/flow-android/src/main/jniLibs"
 API_LEVEL="${ANDROID_API_LEVEL:-24}"
 
@@ -35,23 +35,28 @@ if [[ ! -d "$TOOLCHAIN" ]]; then
   exit 1
 fi
 
-cd "$REPO_ROOT"
+SRCS=(
+  "$C_EMBED_DIR/flow_api.c"
+  "$C_EMBED_DIR/flow_vm.c"
+  "$C_EMBED_DIR/flow_json.c"
+  "$C_EMBED_DIR/flow_net.c"
+  "$C_EMBED_DIR/flow_threads.c"
+)
 
 build_target() {
-  local rust_target="$1"
+  local triple="$1"
   local android_abi="$2"
-  local clang_prefix="$3"
-  local env_target
-  env_target="$(echo "$rust_target" | tr '[:lower:]-' '[:upper:]_')"
+  local cc="$TOOLCHAIN/${triple}${API_LEVEL}-clang"
 
-  echo "==> Building libflow.so for $rust_target ($android_abi)..."
-  env     "CARGO_TARGET_${env_target}_LINKER=$TOOLCHAIN/${clang_prefix}${API_LEVEL}-clang"     "CC_${rust_target}=$TOOLCHAIN/${clang_prefix}${API_LEVEL}-clang"     "AR_${rust_target}=$TOOLCHAIN/llvm-ar"     cargo build --release --lib --locked --target "$rust_target"
-
+  echo "==> Building zero-Rust C99 libflow.so for $triple ($android_abi)..."
   mkdir -p "$JNI_LIBS_DIR/$android_abi"
-  cp "$REPO_ROOT/target/$rust_target/release/libflow.so" "$JNI_LIBS_DIR/$android_abi/libflow.so"
+  "$cc" -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -O2 -fPIC -shared \
+    -I"$REPO_ROOT/include" -I"$C_EMBED_DIR" \
+    "${SRCS[@]}" \
+    -o "$JNI_LIBS_DIR/$android_abi/libflow.so"
 }
 
-build_target "aarch64-linux-android" "arm64-v8a" "aarch64-linux-android"
-build_target "x86_64-linux-android" "x86_64" "x86_64-linux-android"
+build_target "aarch64-linux-android" "arm64-v8a"
+build_target "x86_64-linux-android" "x86_64"
 
-echo "Built Android libraries in $JNI_LIBS_DIR"
+echo "Built zero-Rust C99 Android libraries in $JNI_LIBS_DIR"
