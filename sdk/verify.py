@@ -5,9 +5,10 @@ import os
 import subprocess
 import tempfile
 from zipfile import ZipFile
+from sign import verify_manifest, verify_signature
 
 
-def verify_archive(bundle):
+def verify_archive(bundle, pubkey=None):
     with tempfile.TemporaryDirectory(prefix="Flow clean home ") as temp:
         home = Path(temp)
         sdk = home / "Flow"
@@ -16,10 +17,18 @@ def verify_archive(bundle):
             for info in archive.infolist():
                 if info.external_attr >> 16 & 0o111:
                     (home / info.filename).chmod(0o755)
-        for line in (sdk / "SHA256SUMS").read_text(encoding="utf8").splitlines():
-            digest, name = line.split("  ", 1)
-            if hashlib.sha256((sdk / name).read_bytes()).hexdigest() != digest:
-                raise RuntimeError(f"SDK checksum mismatch for {name}")
+        verify_manifest(sdk)
+        bundle_path = Path(bundle)
+        bundle_sha = bundle_path.parent / (bundle_path.name + ".sha256")
+        if bundle_sha.is_file():
+            expected_digest, _ = bundle_sha.read_text(encoding="utf8").strip().split("  ", 1)
+            if hashlib.sha256(bundle_path.read_bytes()).hexdigest() != expected_digest:
+                raise RuntimeError(f"Bundle checksum mismatch for {bundle_path.name}")
+        if pubkey is not None:
+            verify_signature(sdk / "SHA256SUMS", Path(pubkey))
+            bundle_sig = Path(str(bundle_path) + ".sig")
+            if bundle_sig.is_file():
+                verify_signature(bundle_path, Path(pubkey), bundle_sig)
 
         env = dict(os.environ, HOME=str(home))
         if os.name != "nt":

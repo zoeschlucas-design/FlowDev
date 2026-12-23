@@ -1,9 +1,12 @@
-#![forbid(unsafe_code)]
+// Strictly safe Rust across the compiler/runtime; only ffi.rs isolates the C-ABI boundary.
+#![deny(unsafe_code)]
 mod bytecode;
 mod check;
 mod compose;
 mod editor;
+pub mod ffi;
 mod lexer;
+pub mod lowlevel;
 mod native;
 mod parallel;
 mod parser;
@@ -38,8 +41,11 @@ Usage:
   flow debug FILE [--budget N] [--collections]  Debug a source with breakpoints
   flow build FILE [-o OUT.flowb] [--collections] Compile a source to a FlowB image
   flow disassemble FILE.flowb                   List the instructions of an image
-  flow native windows-x64|linux-x64 FILE -o OUT [--collections] [--no-opt]
-                                                Build a standalone executable
+  flow native [--target] windows-x64|linux-x64|embedded|freestanding FILE -o OUT
+                                                Build a native, embedded, or freestanding image
+  flow ffi FILE [--allow-ffi NAME=PATH]         Run capability-gated C-ABI FFI calls
+  flow --profile low-level FILE [--memory-budget N]
+                                                Run an explicit low-level memory profile program
   flow wasm FILE -o OUT.wasm [--collections]    Build a WebAssembly module
   flow compose APP.flow LIB.flow [...] -o NEW.flow [--collections]
                                                 Combine checked source libraries
@@ -88,6 +94,25 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     }
     if !runtime_only && args.first().is_some_and(|s| s == "compose") {
         return compose::run(&args[1..], collections);
+    }
+    if !runtime_only && args.first().is_some_and(|s| s == "ffi") {
+        return ffi::run_cli(&args[1..]);
+    }
+    if !runtime_only && args.first().is_some_and(|s| s == "lowlevel") {
+        return lowlevel::run_cli(&args[1..]);
+    }
+    if !runtime_only {
+        if let Some(i) = args.iter().position(|s| s == "--profile") {
+            let prof = args
+                .get(i + 1)
+                .ok_or("Expected a profile name after --profile (e.g. low-level)")?
+                .clone();
+            args.drain(i..=i + 1);
+            match prof.as_str() {
+                "low-level" => return lowlevel::run_cli(&args),
+                other => return Err(format!("Unknown profile '{other}'. Supported: low-level")),
+            }
+        }
     }
     if !runtime_only && args.first().is_some_and(|s| s == "--editor") {
         let size = args
@@ -187,13 +212,36 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         None
     };
     let mut optimize = true;
-    if args.first().is_some_and(|s| s == "native") && args.last().is_some_and(|s| s == "--no-opt") {
-        args.pop();
-        optimize = false;
+    let mut embedded_limits = native::EmbeddedLimits::default();
+    if !runtime_only && args.first().is_some_and(|s| s == "native") {
+        if let Some(i) = args.iter().position(|s| s == "--no-opt") {
+            args.remove(i);
+            optimize = false;
+        }
+        if let Some(i) = args.iter().position(|s| s == "--stack-limit") {
+            embedded_limits.stack_limit = args
+                .get(i + 1)
+                .and_then(|s| s.parse().ok())
+                .ok_or("Expected an unsigned byte count after --stack-limit")?;
+            args.drain(i..=i + 1);
+        }
+        if let Some(i) = args.iter().position(|s| s == "--static-limit") {
+            embedded_limits.static_limit = args
+                .get(i + 1)
+                .and_then(|s| s.parse().ok())
+                .ok_or("Expected an unsigned byte count after --static-limit")?;
+            args.drain(i..=i + 1);
+        }
+        if let Some(i) = args.iter().position(|s| s == "--target") {
+            if i + 1 >= args.len() {
+                return Err("Expected a target after --target".into());
+            }
+            args.remove(i);
+        }
     }
     let native = if !runtime_only && args.first().is_some_and(|s| s == "native") {
         let [_, target, src, flag, dest] = &args[..] else {
-            return Err("Usage: flow native windows-x64|linux-x64 FILE -o OUTPUT".into());
+            return Err("Usage: flow native [--target] windows-x64|linux-x64|embedded|freestanding FILE -o OUTPUT".into());
         };
         if flag != "-o" || src.ends_with(".flowb") {
             return Err("Native compilation requires a source and -o OUTPUT".into());
@@ -201,7 +249,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         let target = match target.as_str() {
             "windows-x64" => native::Target::Windows,
             "linux-x64" => native::Target::Linux,
-            _ => return Err("Select windows-x64 or linux-x64".into()),
+            "embedded" => native::Target::Embedded,
+            "freestanding" => native::Target::Freestanding,
+            _ => return Err("Select windows-x64, linux-x64, embedded, or freestanding".into()),
         };
         Some((target, dest))
     } else {
@@ -308,8 +358,16 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .map_err(|e| format!("{dest}: {e}"));
     }
     if let Some((target, dest)) = native {
-        let data =
-            native::compile(typed, target, budget, optimize).map_err(|e| e.render(path, source))?;
+        let data = native::compile_with_options(
+            typed,
+            target,
+            native::CompileOptions {
+                budget,
+                optimize,
+                embedded: embedded_limits,
+            },
+        )
+        .map_err(|e| e.render(path, source))?;
         let mut output = std::fs::File::create_new(dest).map_err(|e| format!("{dest}: {e}"))?;
         output.write_all(&data).map_err(|e| e.to_string())?;
         #[cfg(unix)]
