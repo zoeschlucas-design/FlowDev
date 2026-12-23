@@ -1,0 +1,52 @@
+# Flow Pure-Flow Test Comparator (tools/flowtest.flow)
+# Independence Stage 4A: compares expected fixture output against actual program
+# output, line by line, with zero Rust/Cargo. Requires --collections.
+#
+# Stdin protocol:
+#   line 1: mode ("compare")
+#   line 2: expected line count (whole number)
+#   next lines: expected output lines
+#   next line: actual line count (whole number)
+#   next lines: actual output lines
+#
+# Stdout:
+#   FLOWTEST_PASS:<lines>                       when every line matches
+#   FLOWTEST_FAIL:line=<n>:...                  first differing line (1-based)
+#   FLOWTEST_FAIL:line_count expected=<e> actual=<a>
+#   FLOWTEST_ERR:unknown_mode
+
+Ask "" and save the answer as mode as text
+If mode is not "compare"
+    Say "FLOWTEST_ERR:unknown_mode"
+    Halt
+End if
+
+Ask "" and save the answer as exp cnt as whole number
+Set expected to list of text ()
+Repeat exp cnt times
+    Ask "" and save the answer as exp line as text
+    Append exp line to expected
+End repeat
+
+Ask "" and save the answer as act cnt as whole number
+Set actual to list of text ()
+Repeat act cnt times
+    Ask "" and save the answer as act line as text
+    Append act line to actual
+End repeat
+
+If exp cnt is not act cnt
+    Say "FLOWTEST_FAIL:line_count expected=" followed by exp cnt followed by " actual=" followed by act cnt
+    Halt
+End if
+
+Set i to 1
+While i is at most exp cnt
+    If item i of expected is not item i of actual
+        Say "FLOWTEST_FAIL:line=" followed by i followed by ":expected=[" followed by (item i of expected) followed by "]:actual=[" followed by (item i of actual) followed by "]"
+        Halt
+    End if
+    Increase i by 1
+End while
+
+Say "FLOWTEST_PASS:" followed by exp cnt
