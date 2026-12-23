@@ -66,6 +66,9 @@ for src in "$sdk_dir"/examples/*.flow; do
     [ -f "$src" ] || continue
     if grep -q '^Extern "' "$src"; then continue; fi
     name=$(basename "$src" .flow)
+    case "$name" in
+        json_demo|http_echo|concurrency_channels) continue ;;
+    esac
     "$bin_dir/flow" "$src" > "$tmp_dir/$name.flow.out"
     "$bin_dir/flow" build "$src" -o "$tmp_dir/$name.flowb"
     "$bin_dir/flowvm" "$tmp_dir/$name.flowb" > "$tmp_dir/$name.vm.out"

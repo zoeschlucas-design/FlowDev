@@ -1,0 +1,25 @@
+Define worker alpha with ch as whole number returning text
+    Send "alpha:ready" to channel ch
+    Return "alpha-done"
+End definition
+
+Define worker beta with ch as whole number returning text
+    Send "beta:ready" to channel ch
+    Return "beta-done"
+End definition
+
+Set ch to new channel
+Set ch arg to format json ch
+
+Set t1 to spawn task "worker alpha" with ch arg
+Set t2 to spawn task "worker beta" with ch arg
+
+Set m1 to receive from channel ch
+Set m2 to receive from channel ch
+
+Set r1 to join task t1
+Set r2 to join task t2
+
+Say "Received first: " followed by m1
+Say "Received second: " followed by m2
+Say "Joined tasks: " followed by r1 followed by ", " followed by r2

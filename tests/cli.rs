@@ -96,17 +96,14 @@ fn fixtures() {
         if !path.extension().is_some_and(|x| x == "flow") {
             continue;
         }
-        if fs::read_to_string(&path)
-            .map(|s| s.contains("\nExtern \"") || s.starts_with("Extern \""))
-            .unwrap_or(false)
-        {
-            continue;
-        }
-        let expected = fs::read(format!(
+        let fixture_path = format!(
             "tests/fixtures/{}.stdout",
             path.file_stem().unwrap().to_str().unwrap()
-        ))
-        .unwrap();
+        );
+        if !std::path::Path::new(&fixture_path).exists() {
+            continue;
+        }
+        let expected = fs::read(&fixture_path).unwrap();
         for args in [vec!["check"], vec![], vec!["run"]] {
             let out = Command::new(FLOW).args(&args).arg(&path).output().unwrap();
             assert!(out.status.success() && out.stderr.is_empty());

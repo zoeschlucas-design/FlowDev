@@ -96,6 +96,53 @@ fn check_record_cycles(records: &HashMap<String, RecordDef>, order: &[String]) -
     Ok(())
 }
 
+enum BuiltinParam {
+    Exact(Ty),
+    Any,
+}
+
+fn builtin_sig(name: &str) -> Option<(Vec<BuiltinParam>, Option<Ty>)> {
+    use BuiltinParam::{Any, Exact};
+    let sig = match name {
+        // RFC 8259 JSON built-ins
+        "json parse" => (vec![Exact(Ty::Text)], Some(Ty::Text)),
+        "json format" => (vec![Any], Some(Ty::Text)),
+        "json get" => (vec![Exact(Ty::Text), Exact(Ty::Text)], Some(Ty::Text)),
+        "json valid" => (vec![Exact(Ty::Text)], Some(Ty::Boolean)),
+        // Capability-gated HTTP/1.1 built-ins (--net)
+        "http get" => (vec![Exact(Ty::Text)], Some(Ty::Text)),
+        "http get status" => (vec![Exact(Ty::Text)], Some(Ty::Whole)),
+        "http post" => (vec![Exact(Ty::Text), Exact(Ty::Text)], Some(Ty::Text)),
+        "http request" => (
+            vec![Exact(Ty::Text), Exact(Ty::Text), Exact(Ty::Text)],
+            Some(Ty::Text),
+        ),
+        "http listen" => (vec![Exact(Ty::Text)], Some(Ty::Whole)),
+        "http server port" => (vec![Exact(Ty::Whole)], Some(Ty::Whole)),
+        "http accept" => (vec![Exact(Ty::Whole), Exact(Ty::Whole)], Some(Ty::Whole)),
+        "http request info" => (vec![Exact(Ty::Whole)], Some(Ty::Text)),
+        "http respond" => (
+            vec![
+                Exact(Ty::Whole),
+                Exact(Ty::Whole),
+                Exact(Ty::Text),
+                Exact(Ty::Text),
+            ],
+            None,
+        ),
+        "http close" => (vec![Exact(Ty::Whole)], None),
+        // Capability-gated Concurrency built-ins (--concurrency)
+        "channel new" => (vec![], Some(Ty::Whole)),
+        "channel send" => (vec![Exact(Ty::Whole), Exact(Ty::Text)], None),
+        "channel recv" => (vec![Exact(Ty::Whole), Exact(Ty::Whole)], Some(Ty::Text)),
+        "channel try recv" => (vec![Exact(Ty::Whole)], Some(Ty::Text)),
+        "task spawn" => (vec![Exact(Ty::Text), Exact(Ty::Text)], Some(Ty::Whole)),
+        "task join" => (vec![Exact(Ty::Whole), Exact(Ty::Whole)], Some(Ty::Text)),
+        _ => return None,
+    };
+    Some(sig)
+}
+
 impl Scope<'_> {
     fn call(
         &self,
@@ -106,6 +153,27 @@ impl Scope<'_> {
         result: bool,
     ) -> Res<Option<Ty>> {
         let label = self.display.get(name).map_or(name, String::as_str);
+        if !self.sigs.contains_key(name) {
+            if let Some((params, ty)) = builtin_sig(name) {
+                if ty.is_some() != result || args.len() != params.len() {
+                    return Err(p.err(
+                        2003,
+                        format!(
+                            "Use {} '{label}' with {} arguments",
+                            if ty.is_some() { "result of" } else { "Run" },
+                            params.len()
+                        ),
+                    ));
+                }
+                for (arg, want) in args.iter_mut().zip(params) {
+                    let actual = self.expr(arg, ready)?;
+                    if let BuiltinParam::Exact(ref expected) = want {
+                        compatible(arg.p, &actual, expected)?;
+                    }
+                }
+                return Ok(ty);
+            }
+        }
         let (params, ty) = self
             .sigs
             .get(name)

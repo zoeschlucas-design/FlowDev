@@ -18,12 +18,14 @@ pub enum Op {
     Divide,
 }
 
+#[derive(Clone)]
 pub struct Expr {
     pub p: Pos,
     pub kind: Kind,
     pub ty: Option<Ty>,
 }
 
+#[derive(Clone)]
 pub enum Kind {
     List(Ty, Vec<Expr>),
     Item(Box<Expr>, Box<Expr>),
@@ -51,6 +53,7 @@ impl Expr {
 
 pub type Block = Vec<(Pos, Stmt)>;
 
+#[derive(Clone)]
 pub enum Stmt {
     Append(String, Expr),
     SetField(String, String, Expr),
@@ -71,16 +74,19 @@ pub enum Stmt {
     Continue,
     Halt,
 }
+#[derive(Clone)]
 pub struct Import {
     pub p: Pos,
     pub package: String,
     pub alias: String,
 }
+#[derive(Clone)]
 pub struct Export {
     pub p: Pos,
     pub name: String,
 }
 
+#[derive(Clone)]
 pub struct Def {
     pub p: Pos,
     pub params: Vec<(String, Ty)>,
@@ -88,16 +94,19 @@ pub struct Def {
     pub body: Block,
 }
 
+#[derive(Clone)]
 pub struct RecordDef {
     pub p: Pos,
     pub fields: Vec<(String, Ty)>,
 }
 
+#[derive(Clone)]
 pub struct EnumDef {
     pub p: Pos,
     pub variants: Vec<String>,
 }
 
+#[derive(Clone)]
 pub struct Program {
     pub body: Block,
     pub defs: HashMap<String, Def>,

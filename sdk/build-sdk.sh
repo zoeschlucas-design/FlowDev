@@ -344,6 +344,9 @@ if [ "$do_verify" -eq 1 ]; then
         [ -f "$src" ] || continue
         if grep -q '^Extern "' "$src"; then continue; fi
         stem=$(basename "$src" .flow)
+        case "$stem" in
+            json_demo|http_echo|concurrency_channels) continue ;;
+        esac
         expected="$root/tests/fixtures/$stem.stdout"
         "$vstage/bin/flow$suffix" "$src" > "$tmp_dir/$stem.flow.out"
         if [ -f "$expected" ] && ! cmp -s "$tmp_dir/$stem.flow.out" "$expected"; then

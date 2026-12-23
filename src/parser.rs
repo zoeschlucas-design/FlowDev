@@ -269,6 +269,68 @@ impl<'a> Line<'a> {
             let x = Expr::new(self.t().p, Kind::Read(self.name()?));
             return Ok(Expr::new(p, Kind::Byte(Box::new(index), Box::new(x))));
         }
+        if self.take("parse json") {
+            let arg = self.atom()?;
+            return Ok(Expr::new(p, Kind::Call("json parse".into(), vec![arg])));
+        }
+        if self.take("format json") {
+            let arg = self.atom()?;
+            return Ok(Expr::new(p, Kind::Call("json format".into(), vec![arg])));
+        }
+        if self.take("json field") {
+            let key = self.expr(0)?;
+            self.need("of")?;
+            let target = self.atom()?;
+            return Ok(Expr::new(
+                p,
+                Kind::Call("json get".into(), vec![target, key]),
+            ));
+        }
+        if self.take("http get") {
+            let url = self.atom()?;
+            return Ok(Expr::new(p, Kind::Call("http get".into(), vec![url])));
+        }
+        if self.take("http post") {
+            let url = self.expr(0)?;
+            self.need("with")?;
+            let body = self.atom()?;
+            return Ok(Expr::new(
+                p,
+                Kind::Call("http post".into(), vec![url, body]),
+            ));
+        }
+        if self.take("new channel") {
+            return Ok(Expr::new(p, Kind::Call("channel new".into(), vec![])));
+        }
+        if self.take("receive from channel") {
+            let ch = self.atom()?;
+            return Ok(Expr::new(
+                p,
+                Kind::Call(
+                    "channel recv".into(),
+                    vec![ch, Expr::new(p, Kind::Lit(Value::Whole(5000)))],
+                ),
+            ));
+        }
+        if self.take("spawn task") {
+            let fn_name = self.expr(0)?;
+            self.need("with")?;
+            let arg = self.atom()?;
+            return Ok(Expr::new(
+                p,
+                Kind::Call("task spawn".into(), vec![fn_name, arg]),
+            ));
+        }
+        if self.take("join task") {
+            let task = self.atom()?;
+            return Ok(Expr::new(
+                p,
+                Kind::Call(
+                    "task join".into(),
+                    vec![task, Expr::new(p, Kind::Lit(Value::Whole(5000)))],
+                ),
+            ));
+        }
         if self.take("result of") {
             return self.result_of(p);
         }
@@ -646,6 +708,8 @@ impl Parser<'_> {
                 ("try", "try")
             } else if l.matches("fail with code") {
                 ("fail with code", "fail")
+            } else if l.key() == "send" && !is_bare_assign(&tokens) && l.has_ahead_at_top("to") {
+                ("send", "sendchannel")
             } else {
                 l.lookup()
             };
@@ -666,6 +730,7 @@ impl Parser<'_> {
                     | "match"
                     | "try"
                     | "fail"
+                    | "sendchannel"
                     | "set"
                     | "add"
                     | "sub"
@@ -1031,6 +1096,13 @@ impl Parser<'_> {
                 let key = l.expr(0)?;
                 l.need("from")?;
                 Stmt::RemoveEntry(l.name()?, key)
+            }
+            "sendchannel" => {
+                let msg = l.expr(0)?;
+                l.need("to")?;
+                l.need("channel")?;
+                let ch = l.atom()?;
+                Stmt::Run("channel send".into(), vec![ch, msg])
             }
             "append" => {
                 let value = l.expr(0)?;
