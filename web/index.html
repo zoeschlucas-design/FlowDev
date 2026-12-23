@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Flow Web &amp; Browser Game Runtime</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+    }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    header {
+      max-width: 860px;
+      margin: 0 auto 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    button, label.upload {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button:hover, label.upload:hover { border-color: var(--accent); }
+    input[type="file"] { display: none; }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    #app {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      min-height: 220px;
+    }
+    #app canvas {
+      display: block;
+      max-width: 100%;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      margin-top: 8px;
+    }
+    #log {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Flow Web &amp; Browser Game Runtime</h1>
+    <div class="controls">
+      <button id="btn-counter" type="button">Run Web Counter</button>
+      <button id="btn-pong" type="button">Run Browser Pong</button>
+      <label class="upload">
+        Load Flow .wasm
+        <input id="wasm-file" type="file" accept=".wasm" />
+      </label>
+    </div>
+  </header>
+  <main>
+    <div id="app"></div>
+    <div id="log">Ready. Run a built-in demo or load a .wasm compiled with: flow wasm examples/web_pong.flow -o web_pong.wasm</div>
+  </main>
+
+  <script type="module">
+    import { FlowWebRuntime } from "./flow-web-runtime.js";
+
+    const appRoot = document.getElementById("app");
+    const logEl = document.getElementById("log");
+    let runtime = null;
+    let counterClicks = 0;
+
+    function log(msg) {
+      logEl.textContent = msg + "\n" + logEl.textContent;
+    }
+
+    function resetRuntime() {
+      if (runtime) runtime.stopLoop();
+      appRoot.innerHTML = "";
+      counterClicks = 0;
+      runtime = new FlowWebRuntime({
+        document,
+        root: appRoot,
+        onAction(ev, rt) {
+          log(`event: ${ev.event} action=${ev.action}${ev.key ? " key=" + ev.key : ""}`);
+          if (ev.action === "increment") {
+            counterClicks++;
+            rt.dispatchCommand({
+              op: "dom.text",
+              id: "counter-value",
+              text: `Count: ${counterClicks}`,
+            });
+          }
+        },
+      });
+      return runtime;
+    }
+
+    document.getElementById("btn-counter").addEventListener("click", () => {
+      const rt = resetRuntime();
+      rt.dispatchOutput([
+        '{"op":"dom.create","id":"counter-card","tag":"section","parent":"app"}',
+        '{"op":"dom.create","id":"counter-title","tag":"h2","parent":"counter-card","text":"Flow Web Counter"}',
+        '{"op":"dom.create","id":"counter-value","tag":"p","parent":"counter-card","text":"Count: 0"}',
+        '{"op":"dom.create","id":"counter-inc","tag":"button","parent":"counter-card","text":"Increment"}',
+        '{"op":"dom.on","id":"counter-inc","event":"click","action":"increment"}',
+      ].join("\n"));
+      log("Loaded interactive Flow Web Counter demo.");
+    });
+
+    document.getElementById("btn-pong").addEventListener("click", () => {
+      const rt = resetRuntime();
+      let ballX = 160, ballY = 90, vx = 3, vy = 2;
+      rt.dispatchCommand({
+        op: "dom.create",
+        id: "pong-canvas",
+        tag: "canvas",
+        parent: "app",
+        attrs: { width: 320, height: 180 },
+      });
+      rt.onAction = (ev) => {
+        if (ev.event !== "raf") return;
+        ballX += vx;
+        ballY += vy;
+        if (ballX <= 28 || ballX >= 292) vx = -vx;
+        if (ballY <= 8 || ballY >= 172) vy = -vy;
+        rt.dispatchCommand({ op: "canvas.clear", id: "pong-canvas", color: "#090d16" });
+        rt.dispatchCommand({ op: "canvas.line", id: "pong-canvas", x1: 160, y1: 0, x2: 160, y2: 180, color: "#334155", width: 2 });
+        rt.dispatchCommand({ op: "canvas.rect", id: "pong-canvas", x: 16, y: Math.max(8, Math.min(124, ballY - 24)), w: 8, h: 48, color: "#38bdf8" });
+        rt.dispatchCommand({ op: "canvas.rect", id: "pong-canvas", x: 296, y: Math.max(8, Math.min(124, ballY - 24)), w: 8, h: 48, color: "#f43f5e" });
+        rt.dispatchCommand({ op: "canvas.circle", id: "pong-canvas", x: ballX, y: ballY, r: 6, color: "#f8fafc" });
+        rt.dispatchCommand({ op: "canvas.text", id: "pong-canvas", x: 12, y: 20, text: `Flow Pong Frame ${ev.frame}`, color: "#e2e8f0", font: "13px monospace" });
+      };
+      rt.dispatchCommand({ op: "loop.raf", fps: 60, frames: 0, action: "tick" });
+      log("Started live 60fps Flow Browser Pong loop.");
+    });
+
+    document.getElementById("wasm-file").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const rt = resetRuntime();
+      const buf = new Uint8Array(await file.arrayBuffer());
+      const res = await rt.runWasmBytes(buf);
+      log(`Executed ${file.name}: ${res.commands.length} command(s) dispatched.`);
+    });
+  </script>
+</body>
+</html>

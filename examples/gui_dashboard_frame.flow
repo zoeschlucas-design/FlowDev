@@ -1,0 +1,47 @@
+# Flow Desktop GUI C-ABI Example — Dashboard Frame Renderer
+# Run with:
+#   flow ffi examples/gui_dashboard_frame.flow --allow-ffi gfx=/path/to/libflow_gfx.so
+
+Extern "flow_gfx_create" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_destroy" from "gfx" (whole) -> whole
+Extern "flow_gfx_clear" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_fill_rect" from "gfx" (whole, whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_draw_line" from "gfx" (whole, whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_fill_circle" from "gfx" (whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_set_pixel" from "gfx" (whole, whole, whole, whole) -> whole
+Extern "flow_gfx_get_pixel" from "gfx" (whole, whole, whole) -> whole
+Extern "flow_gfx_save_ppm" from "gfx" (whole, buffer) -> whole
+Extern "flow_gfx_save_bmp" from "gfx" (whole, buffer) -> whole
+Extern "flow_gfx_present" from "gfx" (whole) -> whole
+
+# 1. Create a 320x200 desktop dashboard surface
+Let "ctx" = Call "gfx" "flow_gfx_create" (320, 200)
+
+# 2. Clear background (#0F172A)
+Call "gfx" "flow_gfx_clear" (var "ctx", 0x0F172AFF)
+
+# 3. Draw top header bar (#1E293B) and left sidebar (#172554)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 0, 0, 320, 32, 0x1E293BFF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 0, 32, 72, 168, 0x172554FF)
+
+# 4. Draw two metric cards (#0EA5E9 and #10B981)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 88, 48, 96, 60, 0x0EA5E9FF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 200, 48, 104, 60, 0x10B981FF)
+
+# 5. Draw amber divider line (#F59E0B), status indicator circle (#22C55E), and logo pixel (#F8FAFC)
+Call "gfx" "flow_gfx_draw_line" (var "ctx", 88, 128, 304, 128, 0xF59E0BFF)
+Call "gfx" "flow_gfx_fill_circle" (var "ctx", 296, 16, 8, 0x22C55EFF)
+Call "gfx" "flow_gfx_set_pixel" (var "ctx", 10, 10, 0xF8FAFCFF)
+
+# 6. Verify rendered RGBA pixels via flow_gfx_get_pixel
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 10, 10)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 100, 60)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 296, 16)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 150, 128)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 150, 180)
+
+# 7. Export deterministic PPM and BMP frames
+Call "gfx" "flow_gfx_save_ppm" (var "ctx", text "gui_dashboard_frame.ppm")
+Call "gfx" "flow_gfx_save_bmp" (var "ctx", text "gui_dashboard_frame.bmp")
+Call "gfx" "flow_gfx_present" (var "ctx")
+Call "gfx" "flow_gfx_destroy" (var "ctx")

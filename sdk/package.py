@@ -137,12 +137,16 @@ if args.verify:
         if name == "flowpkg":
             continue
         for src in sorted((stage / "examples").glob("*.flow")):
+            if '\nExtern "' in src.read_text(encoding="utf8") or src.read_text(encoding="utf8").startswith('Extern "'):
+                continue
             actual = subprocess.run([exe, src], capture_output=True, check=True, timeout=10)
             expected = (root / "tests/fixtures" / (src.stem + ".stdout")).read_bytes()
             if actual.stdout != expected or actual.stderr:
                 raise SystemExit(f"{exe} failed {src}")
     with tempfile.TemporaryDirectory() as temp:
         for src in sorted((stage / "examples").glob("*.flow")):
+            if '\nExtern "' in src.read_text(encoding="utf8") or src.read_text(encoding="utf8").startswith('Extern "'):
+                continue
             artifact = Path(temp) / (src.stem + ".flowb")
             subprocess.run([stage / "bin" / ("flow" + suffix), "build", src, "-o", artifact], check=True)
             actual = subprocess.run([stage / "bin" / ("flowvm" + suffix), artifact], check=True, capture_output=True)

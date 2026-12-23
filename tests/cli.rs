@@ -96,6 +96,12 @@ fn fixtures() {
         if !path.extension().is_some_and(|x| x == "flow") {
             continue;
         }
+        if fs::read_to_string(&path)
+            .map(|s| s.contains("\nExtern \"") || s.starts_with("Extern \""))
+            .unwrap_or(false)
+        {
+            continue;
+        }
         let expected = fs::read(format!(
             "tests/fixtures/{}.stdout",
             path.file_stem().unwrap().to_str().unwrap()

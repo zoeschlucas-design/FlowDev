@@ -342,6 +342,7 @@ if [ "$do_verify" -eq 1 ]; then
 
     for src in "$vstage"/examples/*.flow; do
         [ -f "$src" ] || continue
+        if grep -q '^Extern "' "$src"; then continue; fi
         stem=$(basename "$src" .flow)
         expected="$root/tests/fixtures/$stem.stdout"
         "$vstage/bin/flow$suffix" "$src" > "$tmp_dir/$stem.flow.out"

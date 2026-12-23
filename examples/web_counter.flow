@@ -1,0 +1,16 @@
+# Flow Web App Example — Interactive Counter UI
+# Emits JSON-lines commands consumed by web/flow-web-runtime.js.
+# Runs via: flow run examples/web_counter.flow
+# Or compiles to Wasm via: flow wasm examples/web_counter.flow -o web_counter.wasm
+
+Say "{\"op\":\"dom.create\",\"id\":\"counter-card\",\"tag\":\"section\",\"parent\":\"app\"}"
+Say "{\"op\":\"dom.create\",\"id\":\"counter-title\",\"tag\":\"h2\",\"parent\":\"counter-card\",\"text\":\"Flow Web Counter\"}"
+Say "{\"op\":\"dom.create\",\"id\":\"counter-value\",\"tag\":\"p\",\"parent\":\"counter-card\",\"text\":\"Count: 0\"}"
+Say "{\"op\":\"dom.create\",\"id\":\"counter-inc\",\"tag\":\"button\",\"parent\":\"counter-card\",\"text\":\"Increment\"}"
+Say "{\"op\":\"dom.on\",\"id\":\"counter-inc\",\"event\":\"click\",\"action\":\"increment\"}"
+
+Set count to 0
+Repeat 3 times
+    Add 1 to count
+    Say "{\"op\":\"dom.text\",\"id\":\"counter-value\",\"text\":\"Count: " followed by count followed by "\"}"
+End repeat
