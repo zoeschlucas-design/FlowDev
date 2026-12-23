@@ -12,3 +12,15 @@ Try `bin/flow build examples/functions.flow -o demo.flowb`, then `bin/flowvm dem
 See PACKAGES.md for local offline resolution with bin/flowpkg and COLLECTIONS.md for the opt-in list profile.
 
 See NATIVE.md for the x86-64 native subset and standalone application commands.
+
+## Zero-Toolchain Self-Verification
+
+After extracting or installing the SDK on Linux/macOS, run:
+
+```sh
+sh verify.sh
+```
+
+`verify.sh` uses only standard POSIX utilities plus the installed Flow binaries (no Rust, Cargo, Python, or Node.js). It verifies `SHA256SUMS`, checks tool versions, runs all bundled `examples/*.flow` through both `flow` and `flowvm`, and runs the bundled self-hosted compiler (`compiler/flowc.flow`) to compile and execute `examples/factorial.flow` (`120`).
+
+The SDK also bundles the Flow-written native x86-64 ELF64 compiler (`compiler/flowc_native.flow`), the Flow-written package solver/verifier (`tools/flowpkg.flow`), and [INDEPENDENCE.md](INDEPENDENCE.md). Rebuilding the host VM/runtime binaries from source or producing new release ZIP archives still uses the preserved Rust bootstrap (`bootstrap-rust-v1.0.0`) and `sdk/package.py` until Independence Stage 2.

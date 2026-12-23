@@ -131,3 +131,15 @@ The [FlowIO example](stdlib/README.md#flowio-host-library) reads two amounts, ca
 - **Custom types & structured errors:** Records, choices/enums with exhaustive `Match`, maps, nested lists, and `Try`/`Catch`/`Fail` error handling.
 - **Embedded, freestanding, FFI & low-level memory:** `flow native --target embedded|freestanding`, capability-gated `flow ffi`, and `--profile low-level` fixed byte regions (`docs/TARGETS.md`, `docs/FFI_AND_MEMORY.md`).
 - **Self-hosted compiler:** `compiler/flowc.flow` compiles Flow — including itself — to a byte-for-byte reproducible Stage 0 → 1 → 2 → 3 FlowB fixed point (`docs/SELF_HOSTING.md`).
+
+## Toolchain Independence (Stage 1 Verified)
+
+Flow is progressively migrating off Rust, Cargo, Python, and Node.js while keeping the Rust 1.0.0 bootstrap preserved (`bootstrap-rust-v1.0.0`) for recovery and reproducibility. See [docs/INDEPENDENCE.md](docs/INDEPENDENCE.md) for the full layer-by-layer matrix.
+
+- **Verified toolchain-free on target machines (zero Rust, Cargo, Python, or Node.js):**
+  - Distributed SDK installation (`sh install.sh`) and pure POSIX self-verification (`sh verify.sh`).
+  - Self-hosted FlowB compilation (`compiler/flowc.flow`, Stage 1 == Stage 2 == Stage 3 fixed point).
+  - Flow-written native Linux x86-64 ELF64 code generation & linking (`compiler/native_x64.flow` / `compiler/flowc_native.flow`).
+  - Flow-written `Flow.pkg` / `FlowLock 1` package solver and lockfile verifier (`tools/flowpkg.flow`).
+- **Still uses the preserved bootstrap until Stage 2:**
+  - Rebuilding host `flow` / `flowvm` / `flowpkg` binaries from source (`cargo build --release --locked`) and packaging release ZIP archives (`sdk/package.py`).

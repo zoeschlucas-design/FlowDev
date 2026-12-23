@@ -23,6 +23,9 @@ if [ "$src" != "$dest" ]; then
     cp -R "$src/." "$dest/"
 fi
 chmod +x "$dest/bin/flow" "$dest/bin/flowvm" "$dest/bin/flowpkg"
+if [ -f "$dest/verify.sh" ]; then
+    chmod +x "$dest/verify.sh"
+fi
 if ! grep -Fxq "$entry" "$profile" 2>/dev/null; then
     printf '\n%s\n' "$entry" >> "$profile"
 fi

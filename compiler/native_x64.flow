@@ -1,0 +1,1147 @@
+# Flow Native x86-64 Code Generator & ELF64 Linker written in Flow
+# Lowers a checked canonical preorder IR stream directly into a standalone,
+# position-independent Linux x86-64 ELF64 executable (zero libc, zero external linker).
+
+Define nx hex digit with n as whole number returning text
+    If n is 0
+        Return "0"
+    Otherwise if n is 1
+        Return "1"
+    Otherwise if n is 2
+        Return "2"
+    Otherwise if n is 3
+        Return "3"
+    Otherwise if n is 4
+        Return "4"
+    Otherwise if n is 5
+        Return "5"
+    Otherwise if n is 6
+        Return "6"
+    Otherwise if n is 7
+        Return "7"
+    Otherwise if n is 8
+        Return "8"
+    Otherwise if n is 9
+        Return "9"
+    Otherwise if n is 10
+        Return "a"
+    Otherwise if n is 11
+        Return "b"
+    Otherwise if n is 12
+        Return "c"
+    Otherwise if n is 13
+        Return "d"
+    Otherwise if n is 14
+        Return "e"
+    End if
+    Return "f"
+End definition
+
+Define nx hex u8 with n as whole number returning text
+    Set hi to 0
+    Set rem to n
+    If rem is at least 128
+        Increase hi by 8
+        Decrease rem by 128
+    End if
+    If rem is at least 64
+        Increase hi by 4
+        Decrease rem by 64
+    End if
+    If rem is at least 32
+        Increase hi by 2
+        Decrease rem by 32
+    End if
+    If rem is at least 16
+        Increase hi by 1
+        Decrease rem by 16
+    End if
+    Return result of nx hex digit with (hi) followed by result of nx hex digit with (rem)
+End definition
+
+Define nx half pow2 with p as whole number returning whole number
+    Set cur to 1
+    While cur multiplied by 2 is below p
+        Set cur to cur multiplied by 2
+    End while
+    Return cur
+End definition
+
+Define nx div256 with n as whole number returning whole number
+    If n is below 256
+        Return 0
+    End if
+    Set quot to 0
+    Set rem to n
+    Set bit to 1
+    Set step to 256
+    While step is at most rem
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl step to step multiplied by 2
+        If dbl step is greater than rem
+            Break
+        End if
+        Set step to dbl step
+        Set bit to bit multiplied by 2
+    End while
+    While bit is greater than 0
+        If rem is at least step
+            Decrease rem by step
+            Increase quot by bit
+        End if
+        If bit is 1
+            Break
+        End if
+        Set bit to result of nx half pow2 with (bit)
+        Set step to bit multiplied by 256
+    End while
+    Return quot
+End definition
+
+Define nx hex i32 with n as whole number returning text
+    Set u to n
+    If u is below 0
+        Increase u by 4294967296
+    End if
+    Set q1 to result of nx div256 with (u)
+    Set b0 to u minus q1 multiplied by 256
+    Set q2 to result of nx div256 with (q1)
+    Set b1 to q1 minus q2 multiplied by 256
+    Set q3 to result of nx div256 with (q2)
+    Set b2 to q2 minus q3 multiplied by 256
+    Set b3 to q3
+    Return result of nx hex u8 with (b0) followed by result of nx hex u8 with (b1) followed by result of nx hex u8 with (b2) followed by result of nx hex u8 with (b3)
+End definition
+
+Define nx hex i64 with n as whole number returning text
+    If n is at least 0
+        Set cur to n
+        Set out to ""
+        Repeat 8 times
+            Set q to result of nx div256 with (cur)
+            Set b to cur minus q multiplied by 256
+            Set out to out followed by result of nx hex u8 with (b)
+            Set cur to q
+        End repeat
+        Return out
+    End if
+    Set cur to 0 minus (n plus 1)
+    Set out to ""
+    Repeat 8 times
+        Set q to result of nx div256 with (cur)
+        Set b to 255 minus (cur minus q multiplied by 256)
+        Set out to out followed by result of nx hex u8 with (b)
+        Set cur to q
+    End repeat
+    Return out
+End definition
+
+Define nx parse int with s as text returning whole number
+    Set len to length of s
+    If len is 0
+        Return 0
+    End if
+    Set idx to 1
+    Set neg to false
+    If byte 1 of s is 45
+        Set neg to true
+        Set idx to 2
+    End if
+    Set acc to 0
+    While idx is at most len
+        Set d to (byte idx of s) minus 48
+        If neg
+            Set acc to acc multiplied by 10 minus d
+        Otherwise
+            Set acc to acc multiplied by 10 plus d
+        End if
+        Increase idx by 1
+    End while
+    Return acc
+End definition
+
+Define nx find str with items as list of text and target as text returning whole number
+    Set cnt to length of items
+    Set idx to 1
+    While idx is at most cnt
+        If item idx of items is target
+            Return idx
+        End if
+        Increase idx by 1
+    End while
+    Return 0
+End definition
+
+Define nx find int with items as list of whole number and target as whole number returning whole number
+    Set cnt to length of items
+    Set idx to 1
+    While idx is at most cnt
+        If item idx of items is target
+            Return idx
+        End if
+        Increase idx by 1
+    End while
+    Return 0
+End definition
+
+Define nx bool expr with ir as list of text and pos as whole number and lnames as list of text and ltypes as list of whole number and fnames as list of text and frtypes as list of whole number returning boolean
+    Set tag to item pos of ir
+    If tag is "E_TRU" or tag is "E_FLS"
+        Return true
+    End if
+    If tag is "E_OP"
+        Set opc to result of nx parse int with (item (pos plus 3) of ir)
+        Return opc is at least 16 and opc is at most 24
+    End if
+    If tag is "E_RD"
+        Set nm to item (pos plus 3) of ir
+        Set idx to result of nx find str with (lnames, nm)
+        If idx is greater than 0
+            Return item idx of ltypes is 4
+        End if
+        Return false
+    End if
+    If tag is "E_CALL"
+        Set nm to item (pos plus 3) of ir
+        Set idx to result of nx find str with (fnames, nm)
+        If idx is greater than 0
+            Return item idx of frtypes is 4
+        End if
+        Return false
+    End if
+    Return false
+End definition
+
+Define nx pop str with items as list of text returning list of text
+    Set n to length of items
+    Set out to list of text ()
+    Set i to 1
+    While i is below n
+        Append item i of items to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define nx pop int with items as list of whole number returning list of whole number
+    Set n to length of items
+    Set out to list of whole number ()
+    Set i to 1
+    While i is below n
+        Append item i of items to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define emit native x64 with ir as list of text
+    Set total to length of ir
+    If total is below 3
+        Say "FLOW_ERR:4001:1:1:Empty IR stream"
+        Return
+    End if
+    If item 1 of ir is not "OK"
+        Say "FLOW_ERR:" followed by item 2 of ir followed by ":" followed by item 3 of ir followed by ":" followed by item 4 of ir followed by ":" followed by item 5 of ir
+        Return
+    End if
+
+    # Collect function signatures first so Say/Set can check return types
+    Set def count to result of nx parse int with (item 3 of ir)
+    Set fn names to list of text ()
+    Set fn rtypes to list of whole number ()
+    Set fn addrs to list of whole number ()
+    Set scan cur to 4
+    Repeat def count times
+        # DEF ln cl nm rty pcnt (pnm pty)* BLK ...
+        Set dnm to item (scan cur plus 3) of ir
+        Set drty to result of nx parse int with (item (scan cur plus 4) of ir)
+        Set dpcnt to result of nx parse int with (item (scan cur plus 5) of ir)
+        Append dnm to fn names
+        Append drty to fn rtypes
+        Increase scan cur by 6 plus dpcnt multiplied by 2
+        Set scan cur to result of jump block with (ir, scan cur)
+    End repeat
+
+    # Code buffer as hex chunks; patchable i32 slots are standalone chunks
+    Set chunks to list of text ()
+    Set code len to 0
+    Set patch slots to list of whole number ()
+    Set patch vals to list of whole number ()
+
+    # Read-only data pool (appended immediately after .text)
+    Set rodata chunks to list of text ()
+    Set rodata len to 0
+    Set ro patch slots to list of whole number ()
+    Set ro patch rips to list of whole number ()
+    Set ro patch offs to list of whole number ()
+
+    # Call relocation patches
+    Set fn patch slots to list of whole number ()
+    Set fn patch rips to list of whole number ()
+    Set fn patch names to list of text ()
+
+    # Fixed runtime helpers at code offset 0:
+    #   offset 0:   jmp main_entry (5 bytes: e9 + slot)
+    #   offset 5:   write_bytes(rsi, rdx) (13 bytes)
+    #   offset 18:  write_newline() (20 bytes)
+    #   offset 38:  print_i64(rax) (83 bytes)
+    #   offset 121: print_bool(rax) (56 bytes)
+    #   total helpers = 177 bytes
+    Append "e9" to chunks
+    Append "00000000" to chunks
+    Set main jmp slot to length of chunks
+    Set main jmp rip to 5
+    Increase code len by 5
+
+    # write_bytes (offset 5, 13 bytes)
+    Append "b801000000bf010000000f05c3" to chunks
+    Increase code len by 13
+
+    # write_newline (offset 18, 20 bytes)
+    Append "6a0a4889e6ba01000000e8e4ffffff4883c408c3" to chunks
+    Increase code len by 20
+
+    # print_i64 (offset 38, 83 bytes)
+    Append "554889e54883ec204989e84531c94885c0790941b90100000048f7d8b90a00000031d248f7f180c23049ffc84188104885c075ed4585c9740749ffc841c6002d4c89c64889ea4c29c2e891ffffff4889ec5dc3" to chunks
+    Increase code len by 83
+
+    # print_bool (offset 121, 56 bytes)
+    Append "4885c07417c74424f874727565488d7424f8ba04000000e970ffffffc74424f866616c73c64424fc65488d7424f8ba05000000e954ffffff" to chunks
+    Increase code len by 56
+
+    # Compile all DEF blocks, then top-level main BLK
+    Set cur to 4
+    Set phase to 0
+    Set rem defs to def count
+    Set br seq to 0
+    Set cyc seq to 0
+
+    # If-end jump patches: parallel lists (if_id, slot, next_rip)
+    Set br done ids to list of whole number ()
+    Set br done slots to list of whole number ()
+    Set br done rips to list of whole number ()
+
+    # Break jump patches: parallel lists (loop_id, slot, next_rip)
+    Set brk ids to list of whole number ()
+    Set brk slots to list of whole number ()
+    Set brk rips to list of whole number ()
+
+    # Active loop stacks
+    Set cyc id stk to list of whole number ()
+    Set cyc start stk to list of whole number ()
+
+    # Current function local variables
+    Set local names to list of text ()
+    Set local types to list of whole number ()
+    Set frame slot to 0
+
+    # Explicit compiler work stack (parallel lists)
+    Set t kind to list of text ()
+    Set t v1 to list of whole number ()
+    Set t v2 to list of whole number ()
+    Set t v3 to list of whole number ()
+    Set t v4 to list of whole number ()
+    Set t str to list of text ()
+
+    # Seed work: compile all defs then main
+    Append "NEXT_UNIT" to t kind
+    Append 0 to t v1
+    Append 0 to t v2
+    Append 0 to t v3
+    Append 0 to t v4
+    Append "" to t str
+
+    While length of t kind is greater than 0
+        Set top to length of t kind
+        Set kind to item top of t kind
+        Set va to item top of t v1
+        Set vb to item top of t v2
+        Set vc to item top of t v3
+        Set vd to item top of t v4
+        Set vs to item top of t str
+        Set t kind to result of nx pop str with (t kind)
+        Set t v1 to result of nx pop int with (t v1)
+        Set t v2 to result of nx pop int with (t v2)
+        Set t v3 to result of nx pop int with (t v3)
+        Set t v4 to result of nx pop int with (t v4)
+        Set t str to result of nx pop str with (t str)
+
+        If kind is "NEXT_UNIT"
+            If rem defs is greater than 0
+                Decrease rem defs by 1
+                # DEF ln cl nm rty pcnt (pnm pty)*
+                Set pcnt to result of nx parse int with (item (cur plus 5) of ir)
+                Increase cur by 6
+                Append code len to fn addrs
+                Set local names to list of text ()
+                Set local types to list of whole number ()
+                # Function prologue: push rbp; mov rbp, rsp; sub rsp, imm32
+                Append "554889e54881ec" to chunks
+                Append "00000000" to chunks
+                Set frame slot to length of chunks
+                Increase code len by 11
+                Set pi to 0
+                While pi is below pcnt
+                    Set pnm to item cur of ir
+                    Set pty to result of nx parse int with (item (cur plus 1) of ir)
+                    Increase cur by 2
+                    Append pnm to local names
+                    Append pty to local types
+                    Set src off to 16 plus (pcnt minus 1 minus pi) multiplied by 8
+                    Set dst off to 0 minus (pi plus 1) multiplied by 8
+                    Append "488b85" followed by result of nx hex i32 with (src off) followed by "488985" followed by result of nx hex i32 with (dst off) to chunks
+                    Increase code len by 14
+                    Increase pi by 1
+                End while
+                Append "NEXT_UNIT" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "DEF_END" to t kind
+                Append frame slot to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "BLK" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if phase is 0
+                Set phase to 1
+                # Patch entry jmp to main_entry
+                Append main jmp slot to patch slots
+                Append (code len minus main jmp rip) to patch vals
+                Set local names to list of text ()
+                Set local types to list of whole number ()
+                # Main prologue: push rbp; mov rbp, rsp; sub rsp, imm32
+                Append "554889e54881ec" to chunks
+                Append "00000000" to chunks
+                Set frame slot to length of chunks
+                Increase code len by 11
+                Append "MAIN_END" to t kind
+                Append frame slot to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "BLK" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            End if
+        Otherwise if kind is "DEF_END"
+            Set need sz to (length of local names) multiplied by 8
+            Set fsz to 0
+            While fsz is below need sz
+                Increase fsz by 16
+            End while
+            Append va to patch slots
+            Append fsz to patch vals
+            # Default epilogue: xor eax, eax; mov rsp, rbp; pop rbp; ret
+            Append "31c04889ec5dc3" to chunks
+            Increase code len by 7
+        Otherwise if kind is "MAIN_END"
+            Set need sz to (length of local names) multiplied by 8
+            Set fsz to 0
+            While fsz is below need sz
+                Increase fsz by 16
+            End while
+            Append va to patch slots
+            Append fsz to patch vals
+            # exit_group(0): mov eax, 231; xor edi, edi; syscall
+            Append "b8e700000031ff0f05" to chunks
+            Increase code len by 9
+        Otherwise if kind is "BLK"
+            # BLK scnt
+            Set scnt to result of nx parse int with (item (cur plus 1) of ir)
+            Increase cur by 2
+            If scnt is greater than 0
+                Append "BLK_NEXT" to t kind
+                Append scnt to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            End if
+        Otherwise if kind is "BLK_NEXT"
+            If va is greater than 1
+                Append "BLK_NEXT" to t kind
+                Append (va minus 1) to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            End if
+            Append "STMT" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "STMT"
+            Set stag to item cur of ir
+            If stag is "S_SAY"
+                Increase cur by 3
+                Append "SAY_NL" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "SAY_PART" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_SET"
+                Set vnm to item (cur plus 3) of ir
+                Set vty to result of nx parse int with (item (cur plus 4) of ir)
+                Increase cur by 5
+                If vty is 0
+                    If result of nx bool expr with (ir, cur, local names, local types, fn names, fn rtypes)
+                        Set vty to 4
+                    Otherwise
+                        Set vty to 1
+                    End if
+                End if
+                Set lidx to result of nx find str with (local names, vnm)
+                If lidx is 0
+                    Append vnm to local names
+                    Append vty to local types
+                    Set lidx to length of local names
+                End if
+                Append "SET_POST" to t kind
+                Append lidx to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "EXPR" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_IF"
+                Set acnt to result of nx parse int with (item (cur plus 3) of ir)
+                Increase cur by 4
+                Increase br seq by 1
+                Append "IF_NEXT" to t kind
+                Append br seq to t v1
+                Append acnt to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_REP"
+                Increase cur by 3
+                Increase cyc seq by 1
+                Append "$rep" to local names
+                Append 1 to local types
+                Set rslot to length of local names
+                Append "REP_CNT_AFTER" to t kind
+                Append cyc seq to t v1
+                Append rslot to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "EXPR" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_WHL"
+                Increase cur by 3
+                Increase cyc seq by 1
+                Set lstart to code len
+                Append cyc seq to cyc id stk
+                Append lstart to cyc start stk
+                Append "WHL_COND_AFTER" to t kind
+                Append cyc seq to t v1
+                Append lstart to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "EXPR" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_RUN"
+                Set cnm to item (cur plus 3) of ir
+                Set cacnt to result of nx parse int with (item (cur plus 4) of ir)
+                Increase cur by 5
+                Append "CALL_DONE" to t kind
+                Append cacnt to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append cnm to t str
+                If cacnt is greater than 0
+                    Append "CALL_ARG" to t kind
+                    Append cacnt to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                End if
+            Otherwise if stag is "S_RETV"
+                Increase cur by 3
+                Append "RETV_POST" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "EXPR" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if stag is "S_RET"
+                Increase cur by 3
+                Append "31c04889ec5dc3" to chunks
+                Increase code len by 7
+            Otherwise if stag is "S_BRK"
+                Increase cur by 3
+                Set lid to item (length of cyc id stk) of cyc id stk
+                Append "e9" to chunks
+                Append "00000000" to chunks
+                Set bslot to length of chunks
+                Increase code len by 5
+                Append lid to brk ids
+                Append bslot to brk slots
+                Append code len to brk rips
+            Otherwise if stag is "S_CNT"
+                Increase cur by 3
+                Set lstart to item (length of cyc start stk) of cyc start stk
+                Append "e9" followed by result of nx hex i32 with (lstart minus (code len plus 5)) to chunks
+                Increase code len by 5
+            Otherwise if stag is "S_HLT"
+                Increase cur by 3
+                Append "b8e700000031ff0f05" to chunks
+                Increase code len by 9
+            Otherwise
+                Say "FLOW_ERR:4002:1:1:Unsupported statement for native x86-64: " followed by stag
+                Return
+            End if
+        Otherwise if kind is "SET_POST"
+            Set doff to 0 minus va multiplied by 8
+            Append "488985" followed by result of nx hex i32 with (doff) to chunks
+            Increase code len by 7
+        Otherwise if kind is "RETV_POST"
+            Append "4889ec5dc3" to chunks
+            Increase code len by 5
+        Otherwise if kind is "IF_NEXT"
+            If vb is 0
+                Set i to 1
+                While i is at most length of br done ids
+                    If item i of br done ids is va
+                        Append item i of br done slots to patch slots
+                        Append (code len minus item i of br done rips) to patch vals
+                    End if
+                    Increase i by 1
+                End while
+            Otherwise
+                # S_ARM hasc
+                Set hasc to item (cur plus 1) of ir
+                Increase cur by 2
+                Set last arm to 0
+                If vb is 1
+                    Set last arm to 1
+                End if
+                Append "IF_NEXT" to t kind
+                Append va to t v1
+                Append (vb minus 1) to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                If hasc is "1"
+                    Append "IF_COND_AFTER" to t kind
+                    Append va to t v1
+                    Append last arm to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "EXPR" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                Otherwise
+                    Append "BLK" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                End if
+            End if
+        Otherwise if kind is "IF_COND_AFTER"
+            # test rax, rax; jz rel32
+            Append "4885c00f84" to chunks
+            Append "00000000" to chunks
+            Set sslot to length of chunks
+            Increase code len by 9
+            Append "IF_BODY_AFTER" to t kind
+            Append va to t v1
+            Append vb to t v2
+            Append sslot to t v3
+            Append code len to t v4
+            Append "" to t str
+            Append "BLK" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "IF_BODY_AFTER"
+            If vb is 0
+                Append "e9" to chunks
+                Append "00000000" to chunks
+                Set eslot to length of chunks
+                Increase code len by 5
+                Append va to br done ids
+                Append eslot to br done slots
+                Append code len to br done rips
+            End if
+            Append vc to patch slots
+            Append (code len minus vd) to patch vals
+        Otherwise if kind is "REP_CNT_AFTER"
+            Set roff to 0 minus vb multiplied by 8
+            Append "488985" followed by result of nx hex i32 with (roff) to chunks
+            Increase code len by 7
+            Set lstart to code len
+            Append va to cyc id stk
+            Append lstart to cyc start stk
+            # mov rax, [rbp+roff]; test rax, rax; jle rel32
+            Append "488b85" followed by result of nx hex i32 with (roff) followed by "4885c00f8e" to chunks
+            Append "00000000" to chunks
+            Set eslot to length of chunks
+            Increase code len by 16
+            Set erip to code len
+            # dec rax; mov [rbp+roff], rax
+            Append "48ffc8488985" followed by result of nx hex i32 with (roff) to chunks
+            Increase code len by 10
+            Append "LOOP_BODY_AFTER" to t kind
+            Append va to t v1
+            Append lstart to t v2
+            Append eslot to t v3
+            Append erip to t v4
+            Append "" to t str
+            Append "BLK" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "WHL_COND_AFTER"
+            # test rax, rax; jz rel32
+            Append "4885c00f84" to chunks
+            Append "00000000" to chunks
+            Set eslot to length of chunks
+            Increase code len by 9
+            Append "LOOP_BODY_AFTER" to t kind
+            Append va to t v1
+            Append vb to t v2
+            Append eslot to t v3
+            Append code len to t v4
+            Append "" to t str
+            Append "BLK" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "LOOP_BODY_AFTER"
+            # jmp loop_start
+            Append "e9" followed by result of nx hex i32 with (vb minus (code len plus 5)) to chunks
+            Increase code len by 5
+            # Patch exit jump
+            Append vc to patch slots
+            Append (code len minus vd) to patch vals
+            # Patch any breaks for this loop_id (va)
+            Set i to 1
+            While i is at most length of brk ids
+                If item i of brk ids is va
+                    Append item i of brk slots to patch slots
+                    Append (code len minus item i of brk rips) to patch vals
+                End if
+                Increase i by 1
+            End while
+            Set cyc id stk to result of nx pop int with (cyc id stk)
+            Set cyc start stk to result of nx pop int with (cyc start stk)
+        Otherwise if kind is "SAY_PART"
+            Set etag to item cur of ir
+            If etag is "E_OP" and item (cur plus 3) of ir is "25"
+                Increase cur by 4
+                Append "SAY_PART" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "SAY_PART" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            Otherwise if etag is "E_TXT"
+                Set tlen to result of nx parse int with (item (cur plus 3) of ir)
+                Set thex to item (cur plus 4) of ir
+                Increase cur by 5
+                Set roff to rodata len
+                Append thex to rodata chunks
+                Increase rodata len by tlen
+                # lea rsi, [rip + rel32]; mov edx, tlen; call write_bytes(5)
+                Append "488d35" to chunks
+                Append "00000000" to chunks
+                Set rslot to length of chunks
+                Increase code len by 7
+                Append rslot to ro patch slots
+                Append code len to ro patch rips
+                Append roff to ro patch offs
+                Append "ba" followed by result of nx hex i32 with (tlen) to chunks
+                Increase code len by 5
+                Append "e8" followed by result of nx hex i32 with (5 minus (code len plus 5)) to chunks
+                Increase code len by 5
+            Otherwise
+                If result of nx bool expr with (ir, cur, local names, local types, fn names, fn rtypes)
+                    Append "SAY_PRINT_BOOL" to t kind
+                Otherwise
+                    Append "SAY_PRINT_I64" to t kind
+                End if
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+                Append "EXPR" to t kind
+                Append 0 to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            End if
+        Otherwise if kind is "SAY_PRINT_I64"
+            Append "e8" followed by result of nx hex i32 with (38 minus (code len plus 5)) to chunks
+            Increase code len by 5
+        Otherwise if kind is "SAY_PRINT_BOOL"
+            Append "e8" followed by result of nx hex i32 with (121 minus (code len plus 5)) to chunks
+            Increase code len by 5
+        Otherwise if kind is "SAY_NL"
+            Append "e8" followed by result of nx hex i32 with (18 minus (code len plus 5)) to chunks
+            Increase code len by 5
+        Otherwise if kind is "EXPR"
+            Set etag to item cur of ir
+            If etag is "E_WHL"
+                Set wv to result of nx parse int with (item (cur plus 3) of ir)
+                Increase cur by 4
+                Append "48b8" followed by result of nx hex i64 with (wv) to chunks
+                Increase code len by 10
+            Otherwise if etag is "E_TRU"
+                Increase cur by 3
+                Append "b801000000" to chunks
+                Increase code len by 5
+            Otherwise if etag is "E_FLS"
+                Increase cur by 3
+                Append "31c0" to chunks
+                Increase code len by 2
+            Otherwise if etag is "E_RD"
+                Set rnm to item (cur plus 3) of ir
+                Increase cur by 4
+                Set lidx to result of nx find str with (local names, rnm)
+                Set soff to 0 minus lidx multiplied by 8
+                Append "488b85" followed by result of nx hex i32 with (soff) to chunks
+                Increase code len by 7
+            Otherwise if etag is "E_CALL"
+                Set cnm to item (cur plus 3) of ir
+                Set cacnt to result of nx parse int with (item (cur plus 4) of ir)
+                Increase cur by 5
+                Append "CALL_DONE" to t kind
+                Append cacnt to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append cnm to t str
+                If cacnt is greater than 0
+                    Append "CALL_ARG" to t kind
+                    Append cacnt to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                End if
+            Otherwise if etag is "E_OP"
+                Set opc to result of nx parse int with (item (cur plus 3) of ir)
+                Increase cur by 4
+                If opc is 18
+                    Append "OP_NOT" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "EXPR" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                Otherwise if opc is 17
+                    Append "OP_AND_MID" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "EXPR" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                Otherwise if opc is 16
+                    Append "OP_OR_MID" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "EXPR" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                Otherwise
+                    Append "OP_BIN_END" to t kind
+                    Append opc to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "OP_BIN_MID" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                    Append "EXPR" to t kind
+                    Append 0 to t v1
+                    Append 0 to t v2
+                    Append 0 to t v3
+                    Append 0 to t v4
+                    Append "" to t str
+                End if
+            Otherwise
+                Say "FLOW_ERR:4002:1:1:Unsupported expression for native x86-64: " followed by etag
+                Return
+            End if
+        Otherwise if kind is "CALL_ARG"
+            If va is greater than 1
+                Append "CALL_ARG" to t kind
+                Append (va minus 1) to t v1
+                Append 0 to t v2
+                Append 0 to t v3
+                Append 0 to t v4
+                Append "" to t str
+            End if
+            Append "CALL_PUSH" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+            Append "EXPR" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "CALL_PUSH"
+            Append "50" to chunks
+            Increase code len by 1
+        Otherwise if kind is "CALL_DONE"
+            Append "e8" to chunks
+            Append "00000000" to chunks
+            Set cslot to length of chunks
+            Increase code len by 5
+            Append cslot to fn patch slots
+            Append code len to fn patch rips
+            Append vs to fn patch names
+            If va is greater than 0
+                Append "4881c4" followed by result of nx hex i32 with (va multiplied by 8) to chunks
+                Increase code len by 7
+            End if
+        Otherwise if kind is "OP_NOT"
+            Append "4885c00f94c0480fb6c0" to chunks
+            Increase code len by 10
+        Otherwise if kind is "OP_AND_MID"
+            Append "4885c00f84" to chunks
+            Append "00000000" to chunks
+            Set scslot to length of chunks
+            Increase code len by 9
+            Append "OP_SC_END" to t kind
+            Append scslot to t v1
+            Append code len to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+            Append "EXPR" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "OP_OR_MID"
+            Append "4885c00f85" to chunks
+            Append "00000000" to chunks
+            Set scslot to length of chunks
+            Increase code len by 9
+            Append "OP_SC_END" to t kind
+            Append scslot to t v1
+            Append code len to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+            Append "EXPR" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "OP_SC_END"
+            Append va to patch slots
+            Append (code len minus vb) to patch vals
+        Otherwise if kind is "OP_BIN_MID"
+            Append "50" to chunks
+            Increase code len by 1
+            Append "EXPR" to t kind
+            Append 0 to t v1
+            Append 0 to t v2
+            Append 0 to t v3
+            Append 0 to t v4
+            Append "" to t str
+        Otherwise if kind is "OP_BIN_END"
+            # mov rcx, rax; pop rax
+            Append "4889c158" to chunks
+            Increase code len by 4
+            If va is 26
+                Append "4801c8" to chunks
+                Increase code len by 3
+            Otherwise if va is 27
+                Append "4829c8" to chunks
+                Increase code len by 3
+            Otherwise if va is 28
+                Append "480fafc1" to chunks
+                Increase code len by 4
+            Otherwise if va is 29
+                Append "489948f7f9" to chunks
+                Increase code len by 5
+            Otherwise if va is 19
+                Append "4839c80f94c0480fb6c0" to chunks
+                Increase code len by 10
+            Otherwise if va is 20
+                Append "4839c80f95c0480fb6c0" to chunks
+                Increase code len by 10
+            Otherwise if va is 21
+                Append "4839c80f9fc0480fb6c0" to chunks
+                Increase code len by 10
+            Otherwise if va is 22
+                Append "4839c80f9cc0480fb6c0" to chunks
+                Increase code len by 10
+            Otherwise if va is 23
+                Append "4839c80f9dc0480fb6c0" to chunks
+                Increase code len by 10
+            Otherwise if va is 24
+                Append "4839c80f9ec0480fb6c0" to chunks
+                Increase code len by 10
+            End if
+        End if
+    End while
+
+    # Resolve function call relocations
+    Set ci to 1
+    While ci is at most length of fn patch slots
+        Set fidx to result of nx find str with (fn names, item ci of fn patch names)
+        Set faddr to item fidx of fn addrs
+        Append item ci of fn patch slots to patch slots
+        Append (faddr minus item ci of fn patch rips) to patch vals
+        Increase ci by 1
+    End while
+
+    # Resolve read-only data relocations (rodata starts immediately at code_len)
+    Set ri to 1
+    While ri is at most length of ro patch slots
+        Set rtarget to code len plus item ri of ro patch offs
+        Append item ri of ro patch slots to patch slots
+        Append (rtarget minus item ri of ro patch rips) to patch vals
+        Increase ri by 1
+    End while
+
+    # Emit 256-byte (0x100) position-independent Linux ELF64 header
+    Set total size to 256 plus code len plus rodata len
+    Set sz hex to result of nx hex i64 with (total size)
+    Set z8 to "0000000000000000"
+    Set z16 to z8 followed by z8
+    Set z32 to z16 followed by z16
+
+    Say "FLOW_ELF_HEX_BEGIN"
+    # ELF header (64 bytes)
+    Say "7f454c4602010100000000000000000003003e000100000000010000000000004000000000000000000000000000000000000000400038000200000000000000"
+    # PT_LOAD (56 bytes)
+    Say "0100000005000000" followed by z16 followed by z8 followed by sz hex followed by sz hex followed by "0010000000000000"
+    # PT_GNU_STACK (56 bytes)
+    Say "51e5746406000000" followed by z32 followed by z8 followed by "1000000000000000"
+    # Padding to 0x100 (80 bytes)
+    Say z32 followed by z32 followed by z16
+
+    # Emit patched .text chunks
+    Set out buf to ""
+    Set idx to 1
+    Set ccount to length of chunks
+    While idx is at most ccount
+        Set pidx to result of nx find int with (patch slots, idx)
+        If pidx is greater than 0
+            Set out buf to out buf followed by result of nx hex i32 with (item pidx of patch vals)
+        Otherwise
+            Set out buf to out buf followed by item idx of chunks
+        End if
+        If length of out buf is at least 128
+            Say out buf
+            Set out buf to ""
+        End if
+        Increase idx by 1
+    End while
+
+    # Emit .rodata chunks
+    Set idx to 1
+    Set rcount to length of rodata chunks
+    While idx is at most rcount
+        Set out buf to out buf followed by item idx of rodata chunks
+        If length of out buf is at least 128
+            Say out buf
+            Set out buf to ""
+        End if
+        Increase idx by 1
+    End while
+    If length of out buf is greater than 0
+        Say out buf
+    End if
+    Say "FLOW_ELF_HEX_END"
+End definition

@@ -211,3 +211,12 @@ Flow 1.0.0 unifies all roadmap phases on `main` under the MIT license (`LICENSE`
 - **Embedded, freestanding, FFI & low-level memory:** `flow native --target embedded` (zero-heap, bounded-stack, static footprint), `flow native --target freestanding` (bare-metal x86-64 static ELF64 with `_start` and UART output), capability-gated C-ABI FFI (`flow ffi --allow-ffi`), and `--profile low-level` fixed byte regions.
 - **Self-hosting (`compiler/`):** Flow-written frontend (`frontend.flow`), static checker (`checker.flow`), FlowB emitter (`compiler.flow`), and driver (`driver.flow` / `flowc.flow`), achieving a byte-for-byte Stage 0 → 1 → 2 → 3 bootstrap fixed point (`stage1.flowb == stage2.flowb == stage3.flowb`) and full corpus/diagnostic parity with the Rust compiler (`tests/selfhost.rs`, `docs/SELF_HOSTING.md`).
 - **Reproducible SDK:** Deterministic `Flow-1.0.0-<target>.zip` packaging, `SHA256SUMS` + `sdk/sign.py` signing pipeline, and stripped-`PATH` clean-machine install/uninstall verification (`sdk/clean_install_test.py`).
+
+## Independence Stage 1 milestone
+
+Preserved the Rust 1.0.0 bootstrap reference as local annotated tag `bootstrap-rust-v1.0.0` (`b1ac7e7`) and verified the first four layers of toolchain independence in `tests/independence.rs`:
+
+- **Layer 2 (`compiler/native_x64.flow` / `compiler/flowc_native.flow`):** Flow-written native x86-64 code generator and position-independent Linux ELF64 linker emitting standalone executables (zero `flowvm`, zero libc) with stdout/exit parity against Rust `flow run` and `flow native linux-x64` and byte-for-byte reproducibility.
+- **Layer 3 (`tools/flowpkg.flow`):** Flow-written `Flow.pkg` constraint parser, backtracking solver (`=` and `^` including zero-major rules, cycle and conflict rejection), canonical `FlowLock 1` emitter, and lockfile verifier differentially tested against Rust `flowpkg`.
+- **Layer 4 (`sdk/install.sh` + `sdk/verify.sh`):** Pure POSIX-shell SDK installation and self-verification (SHA256SUMS, examples on `flow` & `flowvm`, and self-hosted `compiler/flowc.flow` compiling `factorial.flow`) verified inside a stripped-`PATH` environment excluding `rustc`, `cargo`, `python3`, `python`, and `node`.
+- **Honest scope:** Rebuilding host VM/runtime binaries from source and packaging release ZIP archives remain on the preserved Rust bootstrap and `sdk/package.py` until Independence Stage 2. See `docs/INDEPENDENCE.md`.

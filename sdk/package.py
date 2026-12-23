@@ -65,6 +65,7 @@ for name in [
     "docs/FFI_AND_MEMORY.md",
     "docs/WASM.md",
     "docs/SELF_HOSTING.md",
+    "docs/INDEPENDENCE.md",
     "sdk/wasm-runner.html",
     "FLOW_VISION.md",
     "FLOW_CAPABILITIES.md",
@@ -72,8 +73,10 @@ for name in [
     shutil.copy2(root / name, stage)
 shutil.copytree(root / "stdlib", stage / "stdlib")
 shutil.copytree(root / "examples", stage / "examples")
+shutil.copytree(root / "compiler", stage / "compiler")
 (stage / "tools").mkdir()
 shutil.copy2(root / "tools/select-version.flow", stage / "tools")
+shutil.copy2(root / "tools/flowpkg.flow", stage / "tools")
 editor = root / "editors/vscode"
 (stage / "editor").mkdir()
 vsix = editor / "flow-language-1.0.0.vsix"
@@ -86,6 +89,8 @@ with ZipFile(vsix) as archive:
 if not suffix:
     shutil.copy2(root / "sdk/install.sh", stage)
     (stage / "install.sh").chmod(0o755)
+    shutil.copy2(root / "sdk/verify.sh", stage)
+    (stage / "verify.sh").chmod(0o755)
 else:
     shutil.copy2(root / "sdk/path.ps1", stage)
 
@@ -110,7 +115,7 @@ bundle = out / ("Flow-1.0.0-" + target + ".zip")
 with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
     for item in entries:
         rel = item.relative_to(stage).as_posix()
-        is_exec = rel.startswith("bin/") or rel == "install.sh"
+        is_exec = rel.startswith("bin/") or rel in ("install.sh", "verify.sh")
         add_reproducible(archive, item, item.relative_to(stage.parent).as_posix(), is_exec, dt)
 with ZipFile(bundle) as archive:
     if archive.testzip():

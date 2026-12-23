@@ -1,0 +1,1141 @@
+# Flow Package Manifest & Lockfile Solver/Verifier written in Flow
+# Differential replacement for Rust flowpkg (constraint parsing, backtracking
+# version resolution with caret/zero-major rules, cycle & conflict rejection,
+# canonical FlowLock 1 emission, and lockfile verification).
+#
+# Requires --collections profile.
+
+Define fp slice with s as text and start as whole number and hi idx as whole number returning text
+    # Returns 1-based inclusive slice [start..hi idx] using byte-to-char helper for ASCII/UTF-8
+    Set out to ""
+    Set i to start
+    While i is at most hi idx
+        Set b to byte i of s
+        Set out to out followed by result of fp chr with (b)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define fp chr with b as whole number returning text
+    If b is 9
+        Return "	"
+    End if
+    If b is 32
+        Return " "
+    End if
+    If b is 33
+        Return "!"
+    End if
+    If b is 34
+        Return "\""
+    End if
+    If b is 35
+        Return "#"
+    End if
+    If b is 36
+        Return "$"
+    End if
+    If b is 37
+        Return "%"
+    End if
+    If b is 38
+        Return "&"
+    End if
+    If b is 39
+        Return "'"
+    End if
+    If b is 40
+        Return "("
+    End if
+    If b is 41
+        Return ")"
+    End if
+    If b is 42
+        Return "*"
+    End if
+    If b is 43
+        Return "+"
+    End if
+    If b is 44
+        Return ","
+    End if
+    If b is 45
+        Return "-"
+    End if
+    If b is 46
+        Return "."
+    End if
+    If b is 47
+        Return "/"
+    End if
+    If b is 48
+        Return "0"
+    End if
+    If b is 49
+        Return "1"
+    End if
+    If b is 50
+        Return "2"
+    End if
+    If b is 51
+        Return "3"
+    End if
+    If b is 52
+        Return "4"
+    End if
+    If b is 53
+        Return "5"
+    End if
+    If b is 54
+        Return "6"
+    End if
+    If b is 55
+        Return "7"
+    End if
+    If b is 56
+        Return "8"
+    End if
+    If b is 57
+        Return "9"
+    End if
+    If b is 58
+        Return ":"
+    End if
+    If b is 59
+        Return ";"
+    End if
+    If b is 60
+        Return "<"
+    End if
+    If b is 61
+        Return "="
+    End if
+    If b is 62
+        Return ">"
+    End if
+    If b is 63
+        Return "?"
+    End if
+    If b is 64
+        Return "@"
+    End if
+    If b is 65
+        Return "A"
+    End if
+    If b is 66
+        Return "B"
+    End if
+    If b is 67
+        Return "C"
+    End if
+    If b is 68
+        Return "D"
+    End if
+    If b is 69
+        Return "E"
+    End if
+    If b is 70
+        Return "F"
+    End if
+    If b is 71
+        Return "G"
+    End if
+    If b is 72
+        Return "H"
+    End if
+    If b is 73
+        Return "I"
+    End if
+    If b is 74
+        Return "J"
+    End if
+    If b is 75
+        Return "K"
+    End if
+    If b is 76
+        Return "L"
+    End if
+    If b is 77
+        Return "M"
+    End if
+    If b is 78
+        Return "N"
+    End if
+    If b is 79
+        Return "O"
+    End if
+    If b is 80
+        Return "P"
+    End if
+    If b is 81
+        Return "Q"
+    End if
+    If b is 82
+        Return "R"
+    End if
+    If b is 83
+        Return "S"
+    End if
+    If b is 84
+        Return "T"
+    End if
+    If b is 85
+        Return "U"
+    End if
+    If b is 86
+        Return "V"
+    End if
+    If b is 87
+        Return "W"
+    End if
+    If b is 88
+        Return "X"
+    End if
+    If b is 89
+        Return "Y"
+    End if
+    If b is 90
+        Return "Z"
+    End if
+    If b is 91
+        Return "["
+    End if
+    If b is 92
+        Return "\\"
+    End if
+    If b is 93
+        Return "]"
+    End if
+    If b is 94
+        Return "^"
+    End if
+    If b is 95
+        Return "_"
+    End if
+    If b is 96
+        Return "`"
+    End if
+    If b is 97
+        Return "a"
+    End if
+    If b is 98
+        Return "b"
+    End if
+    If b is 99
+        Return "c"
+    End if
+    If b is 100
+        Return "d"
+    End if
+    If b is 101
+        Return "e"
+    End if
+    If b is 102
+        Return "f"
+    End if
+    If b is 103
+        Return "g"
+    End if
+    If b is 104
+        Return "h"
+    End if
+    If b is 105
+        Return "i"
+    End if
+    If b is 106
+        Return "j"
+    End if
+    If b is 107
+        Return "k"
+    End if
+    If b is 108
+        Return "l"
+    End if
+    If b is 109
+        Return "m"
+    End if
+    If b is 110
+        Return "n"
+    End if
+    If b is 111
+        Return "o"
+    End if
+    If b is 112
+        Return "p"
+    End if
+    If b is 113
+        Return "q"
+    End if
+    If b is 114
+        Return "r"
+    End if
+    If b is 115
+        Return "s"
+    End if
+    If b is 116
+        Return "t"
+    End if
+    If b is 117
+        Return "u"
+    End if
+    If b is 118
+        Return "v"
+    End if
+    If b is 119
+        Return "w"
+    End if
+    If b is 120
+        Return "x"
+    End if
+    If b is 121
+        Return "y"
+    End if
+    If b is 122
+        Return "z"
+    End if
+    If b is 123
+        Return "{"
+    End if
+    If b is 124
+        Return "|"
+    End if
+    If b is 125
+        Return "}"
+    End if
+    If b is 126
+        Return "~"
+    End if
+    Return "?"
+End definition
+
+Define fp ws with b as whole number returning boolean
+    Return b is 32 or b is 9 or b is 13
+End definition
+
+Define fp trim with s as text returning text
+    Set n to length of s
+    Set lo to 1
+    While lo is at most n
+        If not result of fp ws with (byte lo of s)
+            Break
+        End if
+        Increase lo by 1
+    End while
+    Set hi to n
+    While hi is at least lo
+        If not result of fp ws with (byte hi of s)
+            Break
+        End if
+        Decrease hi by 1
+    End while
+    If lo is greater than hi
+        Return ""
+    End if
+    Return result of fp slice with (s, lo, hi)
+End definition
+
+Define fp split ws with s as text returning list of text
+    Set out to list of text ()
+    Set n to length of s
+    Set i to 1
+    While i is at most n
+        While i is at most n and result of fp ws with (byte i of s)
+            Increase i by 1
+        End while
+        If i is greater than n
+            Break
+        End if
+        Set start to i
+        While i is at most n and not result of fp ws with (byte i of s)
+            Increase i by 1
+        End while
+        Append result of fp slice with (s, start, i minus 1) to out
+    End while
+    Return out
+End definition
+
+Define fp str lt with first as text and second as text returning boolean
+    Set n1 to length of first
+    Set n2 to length of second
+    Set lim to n1
+    If n2 is below lim
+        Set lim to n2
+    End if
+    Set i to 1
+    While i is at most lim
+        Set b1 to byte i of first
+        Set b2 to byte i of second
+        If b1 is not b2
+            Return b1 is below b2
+        End if
+        Increase i by 1
+    End while
+    Return n1 is below n2
+End definition
+
+Define fp valid name with name as text returning boolean
+    Set n to length of name
+    If n is 0 or n is greater than 64
+        Return false
+    End if
+    Set b1 to byte 1 of name
+    If b1 is below 97 or b1 is greater than 122
+        Return false
+    End if
+    Set i to 1
+    While i is at most n
+        Set b to byte i of name
+        Set ok lower to b is at least 97 and b is at most 122
+        Set ok digit to b is at least 48 and b is at most 57
+        If not ok lower and not ok digit and b is not 45
+            Return false
+        End if
+        Increase i by 1
+    End while
+    If name is "aux" or name is "prn" or name is "nul" or name is "con"
+        Return false
+    End if
+    If n is 4
+        Set pfx to result of fp slice with (name, 1, 3)
+        Set last b to byte 4 of name
+        If (pfx is "com" or pfx is "lpt") and last b is at least 48 and last b is at most 57
+            Return false
+        End if
+    End if
+    Return true
+End definition
+
+Define fp parse u32 with s as text returning whole number
+    Set n to length of s
+    If n is 0 or n is greater than 10
+        Return 0 minus 1
+    End if
+    If n is greater than 1 and byte 1 of s is 48
+        Return 0 minus 1
+    End if
+    Set acc to 0
+    Set i to 1
+    While i is at most n
+        Set b to byte i of s
+        If b is below 48 or b is greater than 57
+            Return 0 minus 1
+        End if
+        Set acc to acc multiplied by 10 plus (b minus 48)
+        If acc is greater than 4294967295
+            Return 0 minus 1
+        End if
+        Increase i by 1
+    End while
+    Return acc
+End definition
+
+Define fp parse ver with s as text returning list of whole number
+    # Returns [1, maj, min, pat] on success, or [0, 0, 0, 0] on failure
+    Set n to length of s
+    If n is 0 or n is greater than 32
+        Return list of whole number (0, 0, 0, 0)
+    End if
+    Set d1 to 0
+    Set d2 to 0
+    Set dots to 0
+    Set i to 1
+    While i is at most n
+        If byte i of s is 46
+            Increase dots by 1
+            If dots is 1
+                Set d1 to i
+            Otherwise if dots is 2
+                Set d2 to i
+            End if
+        End if
+        Increase i by 1
+    End while
+    If dots is not 2
+        Return list of whole number (0, 0, 0, 0)
+    End if
+    Set p1 to result of fp parse u32 with (result of fp slice with (s, 1, d1 minus 1))
+    Set p2 to result of fp parse u32 with (result of fp slice with (s, d1 plus 1, d2 minus 1))
+    Set p3 to result of fp parse u32 with (result of fp slice with (s, d2 plus 1, n))
+    If p1 is below 0 or p2 is below 0 or p3 is below 0
+        Return list of whole number (0, 0, 0, 0)
+    End if
+    Return list of whole number (1, p1, p2, p3)
+End definition
+
+Define fp ver gt with m1 as whole number and n1 as whole number and p1 as whole number and m2 as whole number and n2 as whole number and p2 as whole number returning boolean
+    If m1 is not m2
+        Return m1 is greater than m2
+    End if
+    If n1 is not n2
+        Return n1 is greater than n2
+    End if
+    Return p1 is greater than p2
+End definition
+
+Define fp matches with cmaj as whole number and cmin as whole number and cpat as whole number and caret as whole number and vmaj as whole number and vmin as whole number and vpat as whole number returning boolean
+    If caret is 0
+        Return vmaj is cmaj and vmin is cmin and vpat is cpat
+    End if
+    If vmaj is not cmaj
+        Return false
+    End if
+    If cmaj is greater than 0
+        If vmin is not cmin
+            Return vmin is greater than cmin
+        End if
+        Return vpat is at least cpat
+    End if
+    If vmin is not cmin
+        Return false
+    End if
+    If cmin is greater than 0
+        Return vpat is at least cpat
+    End if
+    Return vpat is cpat
+End definition
+
+Define fp find str with items as list of text and target as text returning whole number
+    Set n to length of items
+    Set i to 1
+    While i is at most n
+        If item i of items is target
+            Return i
+        End if
+        Increase i by 1
+    End while
+    Return 0
+End definition
+
+Define fp parse manifest with lines as list of text returning list of text
+    # Returns ["OK", count, name1, caret1, maj1, min1, pat1, ...] or ["ERR", msg]
+    Set out to list of text ("OK", "0")
+    Set seen to list of text ()
+    Set dep cnt to 0
+    Set i to 1
+    Set total to length of lines
+    While i is at most total
+        Set raw to result of fp trim with (item i of lines)
+        Increase i by 1
+        If length of raw is 0
+            Continue
+        End if
+        If byte 1 of raw is 35
+            Continue
+        End if
+        Set fields to result of fp split ws with (raw)
+        If length of fields is not 2
+            Return list of text ("ERR", "Expected package and version: " followed by raw)
+        End if
+        Set nm to item 1 of fields
+        Set rng to item 2 of fields
+        If not result of fp valid name with (nm)
+            Return list of text ("ERR", "Invalid package name " followed by nm)
+        End if
+        Set caret to "0"
+        Set vstr to rng
+        If length of rng is greater than 0 and byte 1 of rng is 94
+            Set caret to "1"
+            Set vstr to result of fp slice with (rng, 2, length of rng)
+        End if
+        Set vp to result of fp parse ver with (vstr)
+        If item 1 of vp is 0
+            Return list of text ("ERR", "Invalid version " followed by vstr)
+        End if
+        If result of fp find str with (seen, nm) is greater than 0
+            Return list of text ("ERR", "Duplicate dependency " followed by nm)
+        End if
+        Append nm to seen
+        Increase dep cnt by 1
+        If dep cnt is greater than 128
+            Return list of text ("ERR", "Too many dependencies")
+        End if
+        Append nm to out
+        Append caret to out
+        Append "" followed by item 2 of vp to out
+        Append "" followed by item 3 of vp to out
+        Append "" followed by item 4 of vp to out
+    End while
+    # Rebuild with dep cnt at index 2
+    Set res to list of text ("OK", "" followed by dep cnt)
+    Set k to 3
+    While k is at most length of out
+        Append item k of out to res
+        Increase k by 1
+    End while
+    Return res
+End definition
+
+Define fp num with s as text returning whole number
+    Return result of fp parse u32 with (s)
+End definition
+
+Define fp check acyclic with root names as list of text and chosen names as list of text and chosen pkg idx as list of whole number and pkg dep start as list of whole number and pkg dep len as list of whole number and all dep names as list of text returning boolean
+    # Iterative DFS cycle check + reachability check (returns true iff acyclic and all chosen are reachable from root)
+    Set done names to list of text ()
+    Set ri to 1
+    While ri is at most length of root names
+        Set start nm to item ri of root names
+        Increase ri by 1
+        If result of fp find str with (done names, start nm) is greater than 0
+            Continue
+        End if
+        Set stk nm to list of text (start nm)
+        Set stk pos to list of whole number (0)
+        Set active to list of text (start nm)
+        While length of stk nm is greater than 0
+            Set top to length of stk nm
+            Set cur nm to item top of stk nm
+            Set cur pos to item top of stk pos
+            Set cidx to result of fp find str with (chosen names, cur nm)
+            If cidx is 0
+                Return false
+            End if
+            Set pidx to item cidx of chosen pkg idx
+            Set dstart to item pidx of pkg dep start
+            Set dlen to item pidx of pkg dep len
+            If cur pos is below dlen
+                Set nxt dep to item (dstart plus cur pos) of all dep names
+                # Advance stk pos[top] by 1
+                Set new pos to list of whole number ()
+                Set j to 1
+                While j is below top
+                    Append item j of stk pos to new pos
+                    Increase j by 1
+                End while
+                Append (cur pos plus 1) to new pos
+                Set stk pos to new pos
+                If result of fp find str with (active, nxt dep) is greater than 0
+                    Return false
+                End if
+                If result of fp find str with (done names, nxt dep) is 0
+                    Append nxt dep to stk nm
+                    Append 0 to stk pos
+                    Append nxt dep to active
+                End if
+            Otherwise
+                # Pop top from stk nm, stk pos, active; mark cur nm done
+                Set new nm to list of text ()
+                Set new pos to list of whole number ()
+                Set new act to list of text ()
+                Set j to 1
+                While j is below top
+                    Append item j of stk nm to new nm
+                    Append item j of stk pos to new pos
+                    Append item j of active to new act
+                    Increase j by 1
+                End while
+                Set stk nm to new nm
+                Set stk pos to new pos
+                Set active to new act
+                Append cur nm to done names
+            End if
+        End while
+    End while
+    Return length of done names is length of chosen names
+End definition
+
+Define fp solve rec with root names as list of text and root carets as list of whole number and root majs as list of whole number and root mins as list of whole number and root pats as list of whole number and chosen names as list of text and chosen pkg idx as list of whole number and pkg names as list of text and pkg majs as list of whole number and pkg mins as list of whole number and pkg pats as list of whole number and pkg dep start as list of whole number and pkg dep len as list of whole number and all dep names as list of text and all dep carets as list of whole number and all dep majs as list of whole number and all dep mins as list of whole number and all dep pats as list of whole number returning list of whole number
+    # Returns [1, pkg_idx_for_chosen_1, ...] where chosen order is matched by reconstructing or returning parallel indices:
+    # Actually returns [1, chosen_pkg_idx_1, chosen_pkg_idx_2, ...] or [0] on failure.
+    # 1. Check all active constraints (root + chosen) and find first unresolved package name
+    Set nxt nm to ""
+    Set ri to 1
+    While ri is at most length of root names
+        Set rn to item ri of root names
+        Set cidx to result of fp find str with (chosen names, rn)
+        If cidx is greater than 0
+            Set pidx to item cidx of chosen pkg idx
+            If not result of fp matches with (item ri of root majs, item ri of root mins, item ri of root pats, item ri of root carets, item pidx of pkg majs, item pidx of pkg mins, item pidx of pkg pats)
+                Return list of whole number (0)
+            End if
+        Otherwise if nxt nm is ""
+            Set nxt nm to rn
+        End if
+        Increase ri by 1
+    End while
+
+    Set ci to 1
+    While ci is at most length of chosen pkg idx
+        Set cpidx to item ci of chosen pkg idx
+        Set ds to item cpidx of pkg dep start
+        Set dl to item cpidx of pkg dep len
+        Set di to 0
+        While di is below dl
+            Set dn to item (ds plus di) of all dep names
+            Set dcidx to result of fp find str with (chosen names, dn)
+            If dcidx is greater than 0
+                Set dpidx to item dcidx of chosen pkg idx
+                If not result of fp matches with (item (ds plus di) of all dep majs, item (ds plus di) of all dep mins, item (ds plus di) of all dep pats, item (ds plus di) of all dep carets, item dpidx of pkg majs, item dpidx of pkg mins, item dpidx of pkg pats)
+                    Return list of whole number (0)
+                End if
+            Otherwise if nxt nm is ""
+                Set nxt nm to dn
+            End if
+            Increase di by 1
+        End while
+        Increase ci by 1
+    End while
+
+    If nxt nm is ""
+        If result of fp check acyclic with (root names, chosen names, chosen pkg idx, pkg dep start, pkg dep len, all dep names)
+            Set ans to list of whole number (1)
+            Set k to 1
+            While k is at most length of chosen pkg idx
+                Append item k of chosen pkg idx to ans
+                Increase k by 1
+            End while
+            Return ans
+        End if
+        Return list of whole number (0)
+    End if
+
+    # Collect all candidate store indices for nxt nm that satisfy all active constraints
+    Set cands to list of whole number ()
+    Set pi to 1
+    While pi is at most length of pkg names
+        If item pi of pkg names is nxt nm
+            Set ok to true
+            # Check root constraints for nxt nm
+            Set j to 1
+            While j is at most length of root names
+                If item j of root names is nxt nm
+                    If not result of fp matches with (item j of root majs, item j of root mins, item j of root pats, item j of root carets, item pi of pkg majs, item pi of pkg mins, item pi of pkg pats)
+                        Set ok to false
+                        Break
+                    End if
+                End if
+                Increase j by 1
+            End while
+            # Check chosen packages' constraints for nxt nm
+            If ok
+                Set cj to 1
+                While cj is at most length of chosen pkg idx
+                    Set cp to item cj of chosen pkg idx
+                    Set ds to item cp of pkg dep start
+                    Set dl to item cp of pkg dep len
+                    Set dj to 0
+                    While dj is below dl
+                        If item (ds plus dj) of all dep names is nxt nm
+                            If not result of fp matches with (item (ds plus dj) of all dep majs, item (ds plus dj) of all dep mins, item (ds plus dj) of all dep pats, item (ds plus dj) of all dep carets, item pi of pkg majs, item pi of pkg mins, item pi of pkg pats)
+                                Set ok to false
+                                Break
+                            End if
+                        End if
+                        Increase dj by 1
+                    End while
+                    If not ok
+                        Break
+                    End if
+                    Increase cj by 1
+                End while
+            End if
+            If ok
+                Append pi to cands
+            End if
+        End if
+        Increase pi by 1
+    End while
+
+    # Try candidates in descending version order (selection by highest remaining)
+    Set tried to list of whole number ()
+    Repeat length of cands times
+        Set best idx to 0
+        Set j to 1
+        While j is at most length of cands
+            Set cand to item j of cands
+            Set used to false
+            Set u to 1
+            While u is at most length of tried
+                If item u of tried is cand
+                    Set used to true
+                    Break
+                End if
+                Increase u by 1
+            End while
+            If not used
+                If best idx is 0
+                    Set best idx to cand
+                Otherwise if result of fp ver gt with (item cand of pkg majs, item cand of pkg mins, item cand of pkg pats, item best idx of pkg majs, item best idx of pkg mins, item best idx of pkg pats)
+                    Set best idx to cand
+                End if
+            End if
+            Increase j by 1
+        End while
+        If best idx is 0
+            Break
+        End if
+        Append best idx to tried
+        Set nxt chosen names to chosen names
+        Set nxt chosen idxs to chosen pkg idx
+        Append nxt nm to nxt chosen names
+        Append best idx to nxt chosen idxs
+        Set sub to result of fp solve rec with (root names, root carets, root majs, root mins, root pats, nxt chosen names, nxt chosen idxs, pkg names, pkg majs, pkg mins, pkg pats, pkg dep start, pkg dep len, all dep names, all dep carets, all dep majs, all dep mins, all dep pats)
+        If item 1 of sub is 1
+            Return sub
+        End if
+    End repeat
+    Return list of whole number (0)
+End definition
+
+# --- Main Driver ---
+Ask "" and save the answer as cmd as text
+Ask "" and save the answer as root line cnt as whole number
+Set root lines to list of text ()
+Set root bytes to 0
+Repeat root line cnt times
+    Ask "" and save the answer as rline as text
+    Append rline to root lines
+    Increase root bytes by (length of rline) plus 1
+End repeat
+
+Set root parsed to result of fp parse manifest with (root lines)
+If item 1 of root parsed is "ERR"
+    Say "FLOWPKG_ERR:" followed by item 2 of root parsed
+    Halt
+End if
+
+Set root dep cnt to result of fp num with (item 2 of root parsed)
+Set root names to list of text ()
+Set root carets to list of whole number ()
+Set root majs to list of whole number ()
+Set root mins to list of whole number ()
+Set root pats to list of whole number ()
+Set k to 3
+Repeat root dep cnt times
+    Append item k of root parsed to root names
+    Append result of fp num with (item (k plus 1) of root parsed) to root carets
+    Append result of fp num with (item (k plus 2) of root parsed) to root majs
+    Append result of fp num with (item (k plus 3) of root parsed) to root mins
+    Append result of fp num with (item (k plus 4) of root parsed) to root pats
+    Increase k by 5
+End repeat
+
+# Read package store entries
+Ask "" and save the answer as pkg cnt as whole number
+Set pkg names to list of text ()
+Set pkg majs to list of whole number ()
+Set pkg mins to list of whole number ()
+Set pkg pats to list of whole number ()
+Set pkg dep start to list of whole number ()
+Set pkg dep len to list of whole number ()
+Set pkg spec start to list of whole number ()
+Set pkg spec len to list of whole number ()
+Set pkg spec bytes to list of whole number ()
+Set pkg src start to list of whole number ()
+Set pkg src len to list of whole number ()
+Set pkg src bytes to list of whole number ()
+
+Set all dep names to list of text ()
+Set all dep carets to list of whole number ()
+Set all dep majs to list of whole number ()
+Set all dep mins to list of whole number ()
+Set all dep pats to list of whole number ()
+Set all spec lines to list of text ()
+Set all src lines to list of text ()
+
+Repeat pkg cnt times
+    Ask "" and save the answer as pnm as text
+    Ask "" and save the answer as pver as text
+    Ask "" and save the answer as dcnt as whole number
+    Set dlines to list of text ()
+    Set sstart to (length of all spec lines) plus 1
+    Set sbytes to 0
+    Repeat dcnt times
+        Ask "" and save the answer as dl as text
+        Append dl to dlines
+        Append dl to all spec lines
+        Increase sbytes by (length of dl) plus 1
+    End repeat
+    Ask "" and save the answer as scnt as whole number
+    Set src start to (length of all src lines) plus 1
+    Set src bytes to 0
+    Repeat scnt times
+        Ask "" and save the answer as sl as text
+        Append sl to all src lines
+        Increase src bytes by (length of sl) plus 1
+    End repeat
+
+    Set vp to result of fp parse ver with (pver)
+    If item 1 of vp is 0
+        Say "FLOWPKG_ERR:Invalid version " followed by pver
+        Halt
+    End if
+    Set mp to result of fp parse manifest with (dlines)
+    If item 1 of mp is "ERR"
+        Say "FLOWPKG_ERR:" followed by item 2 of mp
+        Halt
+    End if
+    Set dstart to (length of all dep names) plus 1
+    Set mcnt to result of fp num with (item 2 of mp)
+    Set mk to 3
+    Repeat mcnt times
+        Append item mk of mp to all dep names
+        Append result of fp num with (item (mk plus 1) of mp) to all dep carets
+        Append result of fp num with (item (mk plus 2) of mp) to all dep majs
+        Append result of fp num with (item (mk plus 3) of mp) to all dep mins
+        Append result of fp num with (item (mk plus 4) of mp) to all dep pats
+        Increase mk by 5
+    End repeat
+
+    Append pnm to pkg names
+    Append item 2 of vp to pkg majs
+    Append item 3 of vp to pkg mins
+    Append item 4 of vp to pkg pats
+    Append dstart to pkg dep start
+    Append mcnt to pkg dep len
+    Append sstart to pkg spec start
+    Append dcnt to pkg spec len
+    Append sbytes to pkg spec bytes
+    Append src start to pkg src start
+    Append scnt to pkg src len
+    Append src bytes to pkg src bytes
+End repeat
+
+If cmd is "lock"
+    Set sol to result of fp solve rec with (root names, root carets, root majs, root mins, root pats, list of text (), list of whole number (), pkg names, pkg majs, pkg mins, pkg pats, pkg dep start, pkg dep len, all dep names, all dep carets, all dep majs, all dep mins, all dep pats)
+    If item 1 of sol is 0
+        Say "FLOWPKG_ERR:Missing, cyclic or conflicting local dependencies"
+        Halt
+    End if
+    # Sort solution indices by package name ascending (ASCII lexicographical)
+    Set sol cnt to (length of sol) minus 1
+    Set sorted idxs to list of whole number ()
+    Repeat sol cnt times
+        Set best to 0
+        Set j to 2
+        While j is at most length of sol
+            Set cand to item j of sol
+            Set seen to false
+            Set u to 1
+            While u is at most length of sorted idxs
+                If item u of sorted idxs is cand
+                    Set seen to true
+                    Break
+                End if
+                Increase u by 1
+            End while
+            If not seen
+                If best is 0
+                    Set best to cand
+                Otherwise if result of fp str lt with (item cand of pkg names, item best of pkg names)
+                    Set best to cand
+                End if
+            End if
+            Increase j by 1
+        End while
+        Append best to sorted idxs
+    End repeat
+
+    Say "FLOWPKG_LOCK_BEGIN"
+    Say "FlowLock 1"
+    Set i to 1
+    While i is at most length of sorted idxs
+        Set p to item i of sorted idxs
+        Say item p of pkg names followed by " " followed by item p of pkg majs followed by "." followed by item p of pkg mins followed by "." followed by item p of pkg pats
+        Increase i by 1
+    End while
+    Say ""
+    Say root bytes
+    Set i to 1
+    While i is at most length of root lines
+        Say item i of root lines
+        Increase i by 1
+    End while
+    Set i to 1
+    While i is at most length of sorted idxs
+        Set p to item i of sorted idxs
+        Say item p of pkg spec bytes followed by " " followed by item p of pkg src bytes
+        Set ss to item p of pkg spec start
+        Set slen to item p of pkg spec len
+        Set j to 0
+        While j is below slen
+            Say item (ss plus j) of all spec lines
+            Increase j by 1
+        End while
+        Set cs to item p of pkg src start
+        Set clen to item p of pkg src len
+        Set j to 0
+        While j is below clen
+            Say item (cs plus j) of all src lines
+            Increase j by 1
+        End while
+        Increase i by 1
+    End while
+    Say "FLOWPKG_LOCK_END"
+    Halt
+End if
+
+If cmd is "verify"
+    Ask "" and save the answer as lock line cnt as whole number
+    Set lock lines to list of text ()
+    Repeat lock line cnt times
+        Ask "" and save the answer as ll as text
+        Append ll to lock lines
+    End repeat
+    If lock line cnt is 0 or item 1 of lock lines is not "FlowLock 1"
+        Say "FLOWPKG_ERR:Unsupported lockfile"
+        Halt
+    End if
+    Set cur to 2
+    Set pin names to list of text ()
+    Set pin idxs to list of whole number ()
+    Set prev nm to ""
+    While cur is at most lock line cnt
+        Set pl to item cur of lock lines
+        Increase cur by 1
+        If length of pl is 0
+            Break
+        End if
+        Set fields to result of fp split ws with (pl)
+        If length of fields is not 2
+            Say "FLOWPKG_ERR:Invalid lock pin"
+            Halt
+        End if
+        Set pnm to item 1 of fields
+        Set pver to item 2 of fields
+        If not result of fp valid name with (pnm)
+            Say "FLOWPKG_ERR:Invalid, repeated or unsorted package name"
+            Halt
+        End if
+        If prev nm is not "" and not result of fp str lt with (prev nm, pnm)
+            Say "FLOWPKG_ERR:Invalid, repeated or unsorted package name"
+            Halt
+        End if
+        Set vp to result of fp parse ver with (pver)
+        If item 1 of vp is 0
+            Say "FLOWPKG_ERR:Invalid version " followed by pver
+            Halt
+        End if
+        # Locate matching (name, version) in store
+        Set found to 0
+        Set pi to 1
+        While pi is at most length of pkg names
+            If item pi of pkg names is pnm and item pi of pkg majs is item 2 of vp and item pi of pkg mins is item 3 of vp and item pi of pkg pats is item 4 of vp
+                Set found to pi
+                Break
+            End if
+            Increase pi by 1
+        End while
+        If found is 0
+            Say "FLOWPKG_ERR:Lock mismatch for " followed by pnm
+            Halt
+        End if
+        Append pnm to pin names
+        Append found to pin idxs
+        Set prev nm to pnm
+    End while
+    # Check root Flow.pkg byte length & lines
+    If cur is greater than lock line cnt
+        Say "FLOWPKG_ERR:Truncated lock header"
+        Halt
+    End if
+    Set declared root bytes to result of fp num with (item cur of lock lines)
+    Increase cur by 1
+    If declared root bytes is not root bytes
+        Say "FLOWPKG_ERR:Root Flow.pkg differs from Flow.lock"
+        Halt
+    End if
+    Set ri to 1
+    While ri is at most root line cnt
+        If cur is greater than lock line cnt or item cur of lock lines is not item ri of root lines
+            Say "FLOWPKG_ERR:Root Flow.pkg differs from Flow.lock"
+            Halt
+        End if
+        Increase cur by 1
+        Increase ri by 1
+    End while
+    # Check each pinned package's spec and source
+    Set pi to 1
+    While pi is at most length of pin idxs
+        Set p to item pi of pin idxs
+        Set pnm to item pi of pin names
+        If cur is greater than lock line cnt
+            Say "FLOWPKG_ERR:Missing package lengths"
+            Halt
+        End if
+        Set lfields to result of fp split ws with (item cur of lock lines)
+        Increase cur by 1
+        If length of lfields is not 2
+            Say "FLOWPKG_ERR:Missing package lengths"
+            Halt
+        End if
+        If result of fp num with (item 1 of lfields) is not item p of pkg spec bytes or result of fp num with (item 2 of lfields) is not item p of pkg src bytes
+            Say "FLOWPKG_ERR:Lock mismatch for " followed by pnm
+            Halt
+        End if
+        Set ss to item p of pkg spec start
+        Set slen to item p of pkg spec len
+        Set j to 0
+        While j is below slen
+            If cur is greater than lock line cnt or item cur of lock lines is not item (ss plus j) of all spec lines
+                Say "FLOWPKG_ERR:Lock mismatch for " followed by pnm
+                Halt
+            End if
+            Increase cur by 1
+            Increase j by 1
+        End while
+        Set cs to item p of pkg src start
+        Set clen to item p of pkg src len
+        Set j to 0
+        While j is below clen
+            If cur is greater than lock line cnt or item cur of lock lines is not item (cs plus j) of all src lines
+                Say "FLOWPKG_ERR:Lock mismatch for " followed by pnm
+                Halt
+            End if
+            Increase cur by 1
+            Increase j by 1
+        End while
+        Increase pi by 1
+    End while
+    If cur is at most lock line cnt
+        Say "FLOWPKG_ERR:Trailing bytes in Flow.lock"
+        Halt
+    End if
+    # Validate all constraints + acyclicity/reachability
+    Set ri to 1
+    While ri is at most length of root names
+        Set rn to item ri of root names
+        Set cidx to result of fp find str with (pin names, rn)
+        If cidx is 0
+            Say "FLOWPKG_ERR:Pin for " followed by rn followed by " violates dependency requirements"
+            Halt
+        End if
+        Set pidx to item cidx of pin idxs
+        If not result of fp matches with (item ri of root majs, item ri of root mins, item ri of root pats, item ri of root carets, item pidx of pkg majs, item pidx of pkg mins, item pidx of pkg pats)
+            Say "FLOWPKG_ERR:Pin for " followed by rn followed by " violates dependency requirements"
+            Halt
+        End if
+        Increase ri by 1
+    End while
+    Set ci to 1
+    While ci is at most length of pin idxs
+        Set cp to item ci of pin idxs
+        Set ds to item cp of pkg dep start
+        Set dlen to item cp of pkg dep len
+        Set dj to 0
+        While dj is below dlen
+            Set dn to item (ds plus dj) of all dep names
+            Set dcidx to result of fp find str with (pin names, dn)
+            If dcidx is 0
+                Say "FLOWPKG_ERR:Pin for " followed by dn followed by " violates dependency requirements"
+                Halt
+            End if
+            Set dpidx to item dcidx of pin idxs
+            If not result of fp matches with (item (ds plus dj) of all dep majs, item (ds plus dj) of all dep mins, item (ds plus dj) of all dep pats, item (ds plus dj) of all dep carets, item dpidx of pkg majs, item dpidx of pkg mins, item dpidx of pkg pats)
+                Say "FLOWPKG_ERR:Pin for " followed by dn followed by " violates dependency requirements"
+                Halt
+            End if
+            Increase dj by 1
+        End while
+        Increase ci by 1
+    End while
+    If not result of fp check acyclic with (root names, pin names, pin idxs, pkg dep start, pkg dep len, all dep names)
+        Say "FLOWPKG_ERR:Cyclic or unreachable dependency"
+        Halt
+    End if
+    Say "FLOWPKG_VERIFY_OK:" followed by length of pin idxs
+    Halt
+End if
+
+Say "FLOWPKG_ERR:Unknown command " followed by cmd
