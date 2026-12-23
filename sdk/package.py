@@ -51,6 +51,7 @@ for name in ["flow", "flowvm", "flowpkg"]:
     dest = stage / "bin" / (name + suffix)
     shutil.copy2(release / dest.name, dest)
     dest.chmod(0o755)
+shutil.copytree(root / "sdk/icons", stage / "icons")
 for name in [
     "LICENSE",
     "README.md",
@@ -88,6 +89,7 @@ if not suffix:
     (stage / "install.sh").chmod(0o755)
 else:
     shutil.copy2(root / "sdk/path.ps1", stage)
+    shutil.copy2(root / "sdk/windows/flow-action.cmd", stage / "bin/flow-action.cmd")
 
 manifest = write_manifest(stage)
 signing_key = os.environ.get("FLOW_SIGNING_KEY")
@@ -124,9 +126,10 @@ if args.sign or signing_key:
 if args.verify:
     pubkey = Path(os.environ["FLOW_SIGNING_PUBKEY"]) if os.environ.get("FLOW_SIGNING_PUBKEY") else None
     verify_archive(bundle, pubkey=pubkey)
-    for exe in (stage / "bin").iterdir():
+    for name in ("flow", "flowvm", "flowpkg"):
+        exe = stage / "bin" / (name + suffix)
         subprocess.run([exe, "--version"], check=True)
-        if exe.stem == "flowpkg":
+        if name == "flowpkg":
             continue
         for src in sorted((stage / "examples").glob("*.flow")):
             actual = subprocess.run([exe, src], capture_output=True, check=True, timeout=10)
