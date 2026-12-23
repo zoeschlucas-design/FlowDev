@@ -52,6 +52,7 @@ for name in ["flow", "flowvm", "flowpkg"]:
     shutil.copy2(release / dest.name, dest)
     dest.chmod(0o755)
 for name in [
+    "LICENSE",
     "README.md",
     "FLOW_SPEC.md",
     "PROJECT_STATE.md",
@@ -63,6 +64,7 @@ for name in [
     "docs/TARGETS.md",
     "docs/FFI_AND_MEMORY.md",
     "docs/WASM.md",
+    "docs/SELF_HOSTING.md",
     "sdk/wasm-runner.html",
     "FLOW_VISION.md",
     "FLOW_CAPABILITIES.md",
@@ -74,7 +76,7 @@ shutil.copytree(root / "examples", stage / "examples")
 shutil.copy2(root / "tools/select-version.flow", stage / "tools")
 editor = root / "editors/vscode"
 (stage / "editor").mkdir()
-vsix = editor / "flow-language-0.1.0.vsix"
+vsix = editor / "flow-language-1.0.0.vsix"
 shutil.copy2(vsix, stage / "editor")
 shutil.copy2(editor / "README.md", stage / "editor")
 with ZipFile(vsix) as archive:
@@ -104,7 +106,7 @@ if manifest_sig is not None:
     entries.append(manifest_sig)
 
 dt = deterministic_zip_time()
-bundle = out / ("Flow-0.1.0-" + target + ".zip")
+bundle = out / ("Flow-1.0.0-" + target + ".zip")
 with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
     for item in entries:
         rel = item.relative_to(stage).as_posix()

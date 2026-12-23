@@ -4,7 +4,7 @@ Open a `.flow` file, choose **Flow: Run Flow** and interact with your program in
 
 ## Install locally
 
-1. In Extensions, open the **…** menu, choose **Install from VSIX…** and select `flow-language-0.1.0.vsix`. Alternatively run `code --install-extension flow-language-0.1.0.vsix`.
+1. In Extensions, open the **…** menu, choose **Install from VSIX…** and select `flow-language-1.0.0.vsix`. Alternatively run `code --install-extension flow-language-1.0.0.vsix`.
 2. Install the matching SDK and restart VS Code. On Windows, use the per-user installer or extract the portable ZIP. If discovery fails, press **Ctrl+Shift+P**, choose **Flow: Select Flow Compiler** and select `%LOCALAPPDATA%\Programs\FlowSDK\bin\flow.exe` or the portable `Flow\bin\flow.exe`. No separate Rust, Cargo or Node.js installation is needed. On macOS select `bin/flow` from the SDK. The Linux x86-64 development VSIX also includes its own compiler.
 3. Choose **Flow: New Flow Project**, select a parent directory and enter a new folder name. The extension creates and opens `main.flow` without overwriting an existing directory. You can also open a single local file.
 

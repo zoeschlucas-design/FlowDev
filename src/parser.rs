@@ -125,8 +125,7 @@ impl<'a> Line<'a> {
             }
             if !k.starts_with(|c: char| c.is_ascii_alphabetic())
                 || registry().reserved.contains(k)
-                || (self.collections
-                    && matches!(k, "append" | "list" | "length" | "item" | "byte"))
+                || (self.collections && matches!(k, "append" | "list" | "length" | "item" | "byte"))
             {
                 return false;
             }

@@ -4,22 +4,22 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 35 of 50 checkpoints · 70% · █████████████████▌░░░░░░░
+**Broad roadmap** · 49 of 50 checkpoints · 98% · ████████████████████████▌
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
 | Area | Demonstrated | Still to prove | Points |
 |---|---|---|---|
-| Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F30 | Full language audit and release gates | 4/5 |
+| Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F60, full language audit, CLI/REPL, and release gates | Long-term spec maintenance | 5/5 |
 | Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution, canonical formatting, interactive source debugging | Broader platform coverage | 5/5 |
-| SDK | Linux install and examples, Windows setup and PATH, macOS install | Signed distribution, reproducible clean-machine installation across targets | 3/5 |
-| Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange, stable 0.1 format compatibility | Keep checking new producers | 5/5 |
-| Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
+| SDK | Linux install and examples, Windows setup and PATH, macOS install, reproducible clean-machine install & deterministic SHA-256 + signing pipeline ready | Public OS code-signing certificates | 4/5 |
+| Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange, stable 0.1/0.2/0.3 format compatibility | Keep checking new producers | 5/5 |
+| Data and modules | Typed collections (including nested lists), custom types (records, choices/enums, maps), structured errors (`Try`/`Catch`/`Fail`), namespaces and imports (`Use`), exports and visibility (`Export`) | Broader standard library modules | 5/5 |
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds, reusable FlowCore library, statistics and physics integration, capability-controlled FlowIO | Expansion beyond bounded text files | 5/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
-| Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
-| Advanced execution | Explicit generic specialization, ordered data parallelism, asynchronous task scheduling | Foreign interfaces, explicit low-level memory profile | 3/5 |
-| Self-hosting | Flow-written package version selector, Flow frontend (`compiler/frontend.flow`), Flow checker (`compiler/checker.flow`), self-built compiler (`compiler/compiler.flow`, `compiler/flowc.flow`), reproducible stage-0/1/2/3 bootstrap and parity (`tests/selfhost.rs`) | Native backend in Flow | 5/5 |
+| Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly, embedded target (zero-heap/bounded-stack), freestanding target (bare-metal x86-64 static ELF64) | Additional MCU ISAs | 5/5 |
+| Advanced execution | Explicit generic specialization, ordered data parallelism, asynchronous task scheduling, capability-gated C-ABI FFI (`flow ffi`), explicit low-level memory profile (`--profile low-level`) | Broader host ABI coverage | 5/5 |
+| Self-hosting | Flow-written package version selector, Flow frontend (`compiler/frontend.flow`), Flow checker (`compiler/checker.flow`), self-built compiler (`compiler/compiler.flow`, `compiler/flowc.flow`), reproducible stage-0/1/2/3 bootstrap fixed point and parity (`tests/selfhost.rs`) | Native backend in Flow | 5/5 |
 
 ## Status conventions
 

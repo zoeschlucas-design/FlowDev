@@ -1,4 +1,4 @@
-# Flow 0.1.0
+# Flow 1.0.0
 
 ## Verified milestone
 
@@ -202,3 +202,12 @@ Implemented Flow's approved opt-in local module profile (`--modules`, `vocabular
 - `src/modules.rs` validates `Flow.pkg`, `Flow.lock` (`FlowLock 1`), and `flow-vendor/<pkg>/main.flow` byte-for-byte, rejects circular imports (`F2005`), forbids top-level imperative statements in imported libraries (`F2004`), enforces private vs. exported visibility (`F2003`), and lowers linked modules into collision-free FlowB 0.1 symbols so `flow check`, `flow run`, `flow build`/`flowvm`, `flow format`, and `--collections --modules` all work end-to-end.
 - `src/diagnostic.rs` extends `Pos` with a source-file index and `SourceTable` so both compile-time and runtime diagnostics report exact imported library `file:line:col` locations and excerpts.
 - Added `tests/modules.rs` (9 integration tests covering valid transitive imports, `--collections --modules`, bytecode parity on `flowvm`, private/unknown symbol rejection, circular imports, missing/tampered `Flow.lock` and `flow-vendor`, library top-level action rejection, multi-file compile/runtime diagnostics, `flow format --modules`, and default grammar preservation).
+
+## v1.0.0 release · Full language, targets, self-hosting, and reproducible SDK
+
+Flow 1.0.0 unifies all roadmap phases on `main` under the MIT license (`LICENSE`), reaching **49 of 50 capability checkpoints (98%)** — with only public OS code-signing certificates remaining for signed public distribution:
+- **Modules (`--modules`):** `Use "<pkg>" as <alias>`, `Export <name>`, possessive qualified calls, offline `Flow.lock`/`flow-vendor` verification, cycle and visibility checks, and multi-file `file:line:col` diagnostics.
+- **Custom types & structured errors (`FLOWB` v3):** Records (`Define record`), choices/enums (`Define choice`, exhaustive `Match`), ordered maps, nested lists, and structured `Try`/`Catch`/`Fail` error handling with full `flowvm` bytecode parity.
+- **Embedded, freestanding, FFI & low-level memory:** `flow native --target embedded` (zero-heap, bounded-stack, static footprint), `flow native --target freestanding` (bare-metal x86-64 static ELF64 with `_start` and UART output), capability-gated C-ABI FFI (`flow ffi --allow-ffi`), and `--profile low-level` fixed byte regions.
+- **Self-hosting (`compiler/`):** Flow-written frontend (`frontend.flow`), static checker (`checker.flow`), FlowB emitter (`compiler.flow`), and driver (`driver.flow` / `flowc.flow`), achieving a byte-for-byte Stage 0 → 1 → 2 → 3 bootstrap fixed point (`stage1.flowb == stage2.flowb == stage3.flowb`) and full corpus/diagnostic parity with the Rust compiler (`tests/selfhost.rs`, `docs/SELF_HOSTING.md`).
+- **Reproducible SDK:** Deterministic `Flow-1.0.0-<target>.zip` packaging, `SHA256SUMS` + `sdk/sign.py` signing pipeline, and stripped-`PATH` clean-machine install/uninstall verification (`sdk/clean_install_test.py`).

@@ -73,10 +73,10 @@ fn help_and_version_flags_print_and_exit_zero() {
     for flag in ["--version", "-V"] {
         let version = run(FLOW, &[flag], "");
         assert!(version.status.success(), "{flag}");
-        assert_eq!(text(&version.stdout), "Flow 0.1.0\n");
+        assert_eq!(text(&version.stdout), "Flow 1.0.0\n");
         assert_eq!(
             text(&run(FLOWVM, &[flag], "").stdout),
-            "FlowVM 0.1.0\n",
+            "FlowVM 1.0.0\n",
             "{flag}"
         );
     }

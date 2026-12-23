@@ -124,3 +124,10 @@ Run `flow tasks stdlib/tasks/invoice.flowtasks --jobs 2` to compute parts and la
 ### Create a report from a text file
 
 The [FlowIO example](stdlib/README.md#flowio-host-library) reads two amounts, calculates a closing balance, and saves it to an explicitly authorized new file. File access is restricted to grants supplied to the task runner.
+
+## Flow 1.0.0 highlights
+
+- **Modules (`--modules`):** `Use "<pkg>" as <alias>`, `Export <name>`, offline `Flow.lock`/`flow-vendor` verification, and multi-file diagnostics.
+- **Custom types & structured errors:** Records, choices/enums with exhaustive `Match`, maps, nested lists, and `Try`/`Catch`/`Fail` error handling.
+- **Embedded, freestanding, FFI & low-level memory:** `flow native --target embedded|freestanding`, capability-gated `flow ffi`, and `--profile low-level` fixed byte regions (`docs/TARGETS.md`, `docs/FFI_AND_MEMORY.md`).
+- **Self-hosted compiler:** `compiler/flowc.flow` compiles Flow — including itself — to a byte-for-byte reproducible Stage 0 → 1 → 2 → 3 FlowB fixed point (`docs/SELF_HOSTING.md`).

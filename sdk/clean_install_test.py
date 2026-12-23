@@ -55,7 +55,7 @@ def run_clean_install_test(bundle: Path, root: Path) -> None:
 
         for tool in ("flow", "flowvm", "flowpkg"):
             out = subprocess.run([tool, "--version"], env=tool_env, cwd=work, check=True, capture_output=True, text=True, timeout=10)
-            if "0.1.0" not in out.stdout:
+            if "1.0.0" not in out.stdout:
                 raise RuntimeError(f"Unexpected version output from {tool}: {out.stdout!r}")
 
         fixtures = root / "tests/fixtures"
@@ -88,7 +88,7 @@ def main() -> int:
     bundle = args.bundle
     if bundle is None:
         host = subprocess.check_output(["rustc", "-vV"], text=True).split("host: ")[1].splitlines()[0]
-        bundle = root / "target/sdk" / f"Flow-0.1.0-{host}.zip"
+        bundle = root / "target/sdk" / f"Flow-1.0.0-{host}.zip"
     run_clean_install_test(bundle, root)
     return 0
 
