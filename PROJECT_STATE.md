@@ -102,3 +102,7 @@ Linux x64 evidence: fmt and strict Clippy passed, 87 Rust tests passed per profi
 Release medians on this runner were 16.295 ms to compile 10,001 statements, 13.498 ms for 100,000 increments, 1.797/4.021/14.095 ms for FlowB encode/load/run and 7.010 ms for 100,000 list appends. Process high-water mark at the source benchmark was 16,312 KiB. These measure ordinary execution.
 
 Only source statements stop. Breakpoint updates apply at resume and non-executable lines can be marked without stopping. No asynchronous pause or mutation. Next verify actual breakpoint locations against executable statement positions, test platform builds and extend native parity. Keep module syntax proposal-only. Full self-hosting remains outstanding.
+
+## 0.1-dev · macOS SDK install evidence · 26/50
+
+[Actions run 51230552255](https://github.com/zoeschlucas-design/Flow/actions/runs/51230552255) passed all three SDK jobs at d1c4663. The macOS runner extracted the ZIP, checked hashes, installed twice in a temporary home, verified a single PATH entry and invoked Flow through the shell profile. FLOW_CAPABILITIES.md now counts the macOS installation checkpoint. This evidence covers the runner-built SDK. Retain separate checks for Intel and Apple Silicon downloads. See [run 51231293862](https://github.com/zoeschlucas-design/Flow/actions/runs/51231293862) for the subsequent debugger revision.

@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 25 of 50 checkpoints · 50% · ████████████▌░░░░░░░░░░░░
+**Broad roadmap** · 26 of 50 checkpoints · 52% · █████████████░░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -12,7 +12,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 |---|---|---|---|
 | Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F30 | Full language audit and release gates | 4/5 |
 | Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution, canonical formatting, interactive source debugging | Broader platform coverage | 5/5 |
-| SDK | Linux install and examples, Windows setup and PATH | macOS install, signed distribution, reproducible clean-machine installation across targets | 2/5 |
+| SDK | Linux install and examples, Windows setup and PATH, macOS install | Signed distribution, reproducible clean-machine installation across targets | 3/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange | Stable format compatibility | 4/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
@@ -49,7 +49,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Formatting | Tested | P1 | Compiler-backed canonical formatting with normalized program comparison. CLI, LSP and Linux desktop verified. |
 | Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
 | DAP | Verified | P1 | Linux x64 VS Code launch and continue, adapter tests for statement breakpoints, stepping, frames and locals. Source only. |
-| Portable SDK and CI | In development | P0 | Native Ubuntu and Windows jobs passed for the initial SDK. macOS and later revisions require separate checks. |
+| Portable SDK and CI | In development | P0 | Ubuntu, Windows and macOS jobs passed at d1c4663. Check later revisions independently. |
 | Structured bytecode, validation and disassembly | Tested | P0 | Experimental formats 1 and 2, Linux and Windows. See docs/FLOWB.md. Compatibility is provisional. |
 | FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |
 | Typed list profile | Tested | P1 | Linux source and FlowB format 2 tests cover list literals, append, one-based item access, length and value semantics. |
@@ -83,7 +83,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 |---|---|---|---|
 | Linux x86-64 | Verified | P0 | Local bootstrap compiler, VM, CLI, editor and SDK examples |
 | Windows x64 | Tested | P0 | SDK native CI including installer and standalone x64 execution. Desktop extension test pending. |
-| macOS x86-64 and ARM64 | Implemented | P0 | Cross-linked development binaries. Per-architecture execution and signing pending. |
+| macOS x86-64 and ARM64 | Implemented | P0 | Cross-linked development binaries. macos-latest passed SDK installation at d1c4663. Separate checks for both distributed archives and signing pending. |
 | Servers and cloud hosts | Planned | P2 | Validate headless deployments, observability and isolation |
 | Android and iOS | Planned | P3 | Mobile ABI, lifecycle, sandbox and signing |
 | Browsers and WebAssembly | Planned | P2 | Wasm backend, host imports and browser integration |
