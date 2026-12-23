@@ -1,0 +1,127 @@
+// Formatter operates on validated tokens so strings, names and comments
+// retain their original spelling. Emit only semantically checked rewrites.
+use super::*;
+
+fn words(tokens: &[Token], collections: bool) -> String {
+    let mut l = Line::new(tokens, collections);
+    let mut text = String::new();
+    while l.i < l.end {
+        let token = l.t();
+        if !text.is_empty() && !text.ends_with('(') && !matches!(l.key(), "," | ")") {
+            text.push(' ')
+        }
+        let (phrase, op) = l.lookup();
+        if !op.is_empty() {
+            text.push_str(registry().preferred[op]);
+            l.take(phrase);
+        } else {
+            text.push_str(if l.reserved() { &token.key } else { &token.raw });
+            l.i += 1;
+        }
+    }
+    text
+}
+fn statement(tokens: &[Token], collections: bool) -> (String, &'static str) {
+    let mut l = Line::new(tokens, collections);
+    let (phrase, op) = l.lookup();
+    let render = |start: usize, end: usize| {
+        // The slice includes one extra token as Line's end sentinel.
+        words(&tokens[start..=end], collections)
+    };
+    if collections && l.key() == "append" {
+        return (format!("Append {}", render(1, l.end)), "append");
+    }
+    if op.is_empty()
+        || matches!(
+            phrase,
+            "let" | "make" | "increase" | "increment" | "decrease" | "reduce"
+        )
+    {
+        let start = usize::from(!phrase.is_empty());
+        l.i = start;
+        let _ = l.name().expect("validated assignment");
+        let n = render(start, l.i);
+        let rhs = render(l.i + if phrase == "make" { 2 } else { 1 }, l.end);
+        let s = match op {
+            "add" => format!("Add {rhs} to {n}"),
+            "sub" => format!("Subtract {rhs} from {n}"),
+            _ => format!("Set {n} to {rhs}"),
+        };
+        return (s, op);
+    }
+    if phrase == "assign" {
+        let split = tokens.iter().rposition(|t| t.key == "to").unwrap();
+        return (
+            format!("Set {} to {}", render(split + 1, l.end), render(1, split)),
+            op,
+        );
+    }
+    l.take(phrase);
+    let mut s = registry().preferred[op].to_string();
+    s[..1].make_ascii_uppercase();
+    let end = l.end - usize::from(op == "repeat");
+    if l.i < end {
+        s.push(' ');
+        s.push_str(&render(l.i, end))
+    }
+    if op == "repeat" {
+        s.push_str(" times")
+    }
+    (s, op)
+}
+
+pub fn document(source: &str, collections: bool, unit: &str) -> Res<String> {
+    let before = compile_profile(source, collections)?;
+    let lines = lexer::lex(source)?;
+    let mut lines = lines.iter().peekable();
+    let mut depth = 0usize;
+    let mut out = String::new();
+    for (i, raw) in source.split_inclusive('\n').enumerate() {
+        let row = raw.trim_end_matches(['\r', '\n']);
+        let ending = &raw[row.len()..];
+        if lines.peek().is_some_and(|ts| ts[0].p.line == i + 1) {
+            let tokens = lines.next().unwrap();
+            let (s, op) = statement(tokens, collections);
+            let alt = matches!(op, "elseif" | "else");
+            if alt || matches!(op, "endif" | "endwhile" | "endrepeat" | "enddef") {
+                depth -= 1
+            }
+            out.push_str(&unit.repeat(depth));
+            out.push_str(&s);
+            let last = &tokens[tokens.len() - 2];
+            let tail = row
+                .chars()
+                .skip(last.p.col - 1 + last.raw.chars().count())
+                .collect::<String>();
+            let tail = tail.trim_start_matches([' ', '\t']);
+            if tail.starts_with('.') {
+                out.push('.')
+            }
+            if let Some((_, comment)) = tail.split_once('#') {
+                out.push_str(" #");
+                out.push_str(comment)
+            }
+            if alt || matches!(op, "if" | "while" | "repeat" | "define") {
+                depth += 1
+            }
+        } else if !row.trim().is_empty() {
+            out.push_str(&unit.repeat(depth));
+            out.push_str(row.trim_start_matches([' ', '\t']));
+        }
+        out.push_str(ending);
+        if out.len() > 8388608 {
+            return Err(Pos {
+                line: i + 1,
+                col: 1,
+            }
+            .err(3008, "Formatted document exceeds 8 MiB"));
+        }
+    }
+    let after = compile_profile(&out, collections)?;
+    if bytecode::normalized(before) != bytecode::normalized(after) {
+        return Err(
+            Pos { line: 1, col: 1 }.err(1004, "Cannot format without changing program meaning")
+        );
+    }
+    Ok(out)
+}

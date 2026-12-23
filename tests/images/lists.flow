@@ -1,0 +1,11 @@
+Set counts to list of whole number (2, 5)
+Set prices to list of decimal (1.5)
+Set words to list of text ("Flow")
+Set flags to list of boolean (false)
+Set missing to list of nothing (nothing)
+Append 7 to counts
+Say item 3 of counts
+Say length of prices
+Say item 1 of words
+Say item 1 of flags
+Say item 1 of missing

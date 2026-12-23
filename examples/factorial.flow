@@ -1,0 +1,8 @@
+Say result of factorial with (5)
+
+Define factorial with x as whole number returning whole number
+    If x is zero
+        Return 1
+    End if
+    Give back x times result of factorial with (x minus 1)
+End definition

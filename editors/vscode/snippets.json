@@ -1,0 +1,38 @@
+{
+  "Output": { "prefix": "say", "body": "Say \"${1:Hello, Flow!}\"" },
+  "Assignment": { "prefix": "set", "body": "Set ${1:total} to ${2:0}" },
+  "Decision": {
+    "prefix": "if",
+    "body": [
+      "If ${1:total exceeds 0}",
+      "\t${2:Say total}",
+      "Otherwise",
+      "\t${3:Say \"Empty\"}",
+      "End if"
+    ]
+  },
+  "Fixed loop": {
+    "prefix": "repeat",
+    "body": ["Repeat ${1:three} times", "\t${2:Say \"Hello\"}", "End repeat"]
+  },
+  "Conditional loop": {
+    "prefix": "while",
+    "body": [
+      "While ${1:total exceeds 0}",
+      "\t${2:Decrease total by 1}",
+      "End while"
+    ]
+  },
+  "Function": {
+    "prefix": "define",
+    "body": [
+      "Define ${1:double value} with ${2:amount} as whole number returning whole number",
+      "\tReturn ${2} times 2",
+      "End definition"
+    ]
+  },
+  "Input": {
+    "prefix": "ask",
+    "body": "Ask \"${1:Your name?}\" and save the answer as ${2:person}"
+  }
+}

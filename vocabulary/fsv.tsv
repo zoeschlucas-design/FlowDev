@@ -1,0 +1,38 @@
+operation	preferred	alternatives	grammar	operands	version
+say	say	print|display|show	_ expr	any	0.1
+set	set	let|assign|make|is	set name [as type] to expr | let name be expr | assign expr to name | make name equal to expr | name is expr	compatible destination	0.1
+add	add	increase|increment	add expr to name | (increase|increment) name by expr	numeric	0.1
+sub	subtract	decrease|reduce	subtract expr from name | (decrease|reduce) name by expr	numeric	0.1
+mul	multiply		_ name by expr	numeric	0.1
+div	divide		_ name by expr	decimal target and numeric amount	0.1
+if	if	provided that	_ expr	boolean	0.1
+elseif	otherwise if	else if	_ expr	boolean	0.1
+else	otherwise	else	_	inside if	0.1
+repeat	repeat	loop	_ expr times	nonnegative whole	0.1
+while	while		_ expr	boolean	0.1
+define	define	declare	_ name [with parameter {("," | and) parameter}] [returning type]	top level typed parameters	0.1
+run	run	execute|perform	_ name [with expr {"," expr}]	procedure signature	0.1
+return	return	give back	_ [expr]	enclosing signature	0.1
+ask	ask	prompt	_ string and save the answer as name [as type]	input except nothing	0.1
+break	stop repeating	break	_	loop	0.1
+continue	skip to next	continue	_	loop	0.1
+halt	end program	halt	_	none	0.1
+endif	end if		_	if	0.1
+endwhile	end while		_	while	0.1
+endrepeat	end repeat		_	repeat	0.1
+enddef	end definition		_	definition	0.1
+call	result of		_ name [with "(" expr {"," expr} ")"]	function signature	0.1
+eq	is	equals|is equal to|is the same as	expr _ expr	same type or numeric	0.1
+ne	is not	does not equal|is not equal to	expr _ expr	same type or numeric	0.1
+gt	is greater than	is more than|exceeds	expr _ expr	numeric	0.1
+lt	is less than	is below	expr _ expr	numeric	0.1
+ge	is at least	is no less than	expr _ expr	numeric	0.1
+le	is at most	is no more than	expr _ expr	numeric	0.1
+plus	plus	added to	expr _ expr	numeric	0.1
+minus	minus		expr _ expr	numeric	0.1
+times	multiplied by	times	expr _ expr	numeric	0.1
+divide	divided by		expr _ expr	numeric	0.1
+concat	followed by		expr _ expr	any pair	0.1
+and	and		expr _ expr	boolean pair	0.1
+or	or		expr _ expr	boolean pair	0.1
+not	not		_ expr	boolean	0.1

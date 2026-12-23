@@ -1,0 +1,5 @@
+# Flow's output is byte-exact on every platform.
+*.stdout text eol=lf
+*.tsv text eol=lf
+*.sh text eol=lf
+*.flowb binary

@@ -1,0 +1,32 @@
+# Exact integer statistics. Empty input has a sum of zero.
+Define math total with samples as list of whole number returning whole number
+    Set cursor to 1
+    Set tally to 0
+    Repeat length of samples times
+        Set tally to tally plus item cursor of samples
+        Increment cursor by 1
+    End repeat
+    Return tally
+End definition
+
+# Empty input yields F3002. Inexact six-place quotients yield F3004.
+Define math mean with samples as list of whole number returning decimal
+    Return result of math total with (samples) divided by length of samples
+End definition
+
+# The range of an empty or singleton data set is defined here as zero.
+Define math spread with samples as list of whole number returning whole number
+    If length of samples is below 2
+        Return 0
+    End if
+    Set smallest to item 1 of samples
+    Set largest to smallest
+    Set cursor to 2
+    Repeat (length of samples minus 1) times
+        Set observed to item cursor of samples
+        Set smallest to result of core minimum with (smallest, observed)
+        Set largest to result of core maximum with (largest, observed)
+        Increment cursor by 1
+    End repeat
+    Return largest minus smallest
+End definition

@@ -13,7 +13,7 @@ Flow is an independent, English-first general-purpose programming language, not 
 - Prefer readable, modular implementations with checked arithmetic, bounded execution and useful diagnostics.
 - Do not introduce unsupported syntax or execute host file/network/hardware operations in the v0.1 standard profile.
 - No OS, jailbreak, mobile app, device drivers or graphical environment in this repository.
-- Native code generation, a frozen bytecode format and self-hosting are future engineering stages.
+- Preserve the FlowB 0.1 compatibility contract in docs/FLOWB.md. Keep existing image fixtures and vocabulary/flowb-0.1.txt immutable. Add versioned readers and new fixtures for incompatible changes.
 
 ## Quality gates
 
@@ -33,3 +33,15 @@ Flow is an independent, English-first general-purpose programming language, not 
 6. Stop for user review before making incompatible changes to the language standard.
 
 If a necessary tool, environment, or permission is unavailable, state the blocker and exact verification still needed. Do not fabricate test output.
+
+## Rust bootstrap verification
+
+Run the commands in README.md from the repository root. Keep the TSV registry and parser aligned and preserve independent golden fixtures. Record benchmark conditions and separate compiler timing from interpreter timing. Keep language changes subject to the approval rule above.
+
+## Permanent design requirements
+
+Read FLOW_VISION.md, FLOW_CAPABILITIES.md and the relevant architecture documents alongside FLOW_SPEC.md and PROJECT_STATE.md before editing. Universal programmability, offline independence, extensibility, safe defaults and architectural flexibility are founding objectives. Keep portable semantics separate from target and host policy. Preserve the Rust bootstrap until a repeatable self-hosted compiler passes the same tests. Avoid coupling ordinary compilation to external services or a single application domain.
+
+Keep the capability matrix and its evidence current at every milestone. Recount demonstrated outcomes, distinguish host binaries from native Flow backends and label untested platforms. Long-term objectives alone must not delay a qualified release. Preserve existing language semantics unless Lucas approves a change. Record repository-description permission failures. Never mark v1.0 complete without agreed verification, and never publish without explicit approval.
+
+After each verified milestone, update .github/description.txt with the tested scope. The SDK workflow syncs it after the complete native matrix passes on a trusted default-branch push when the owner has provisioned FLOW_METADATA_TOKEN with repository Administration write access. Keep credentials out of commits and logs. If metadata access is unavailable, record the blocker in PROJECT_STATE.md.

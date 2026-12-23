@@ -1,0 +1,41 @@
+{
+  "name": "Flow",
+  "scopeName": "source.flow",
+  "patterns": [
+    {
+      "name": "comment.line.number-sign.flow",
+      "match": "#.*$"
+    },
+    {
+      "name": "string.quoted.double.flow",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.flow",
+          "match": "\\\\[\"\\\\nrt]"
+        }
+      ]
+    },
+    {
+      "name": "constant.numeric.flow",
+      "match": "(?<![a-zA-Z0-9])-?[0-9]+(?:\\.[0-9]+)?\\b"
+    },
+    {
+      "name": "constant.numeric.written.flow",
+      "match": "(?i)\\b(?:negative|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\\b"
+    },
+    {
+      "name": "constant.language.flow",
+      "match": "(?i)\\b(?:true|false|nothing)\\b"
+    },
+    {
+      "name": "storage.type.flow",
+      "match": "(?i)\\b(?:whole[ \\t]+number|decimal|boolean|text)\\b"
+    },
+    {
+      "name": "keyword.control.flow",
+      "match": "(?i)\\b(?:is[ \\t]+not[ \\t]+equal[ \\t]+to|is[ \\t]+greater[ \\t]+than|is[ \\t]+no[ \\t]+less[ \\t]+than|is[ \\t]+no[ \\t]+more[ \\t]+than|stop[ \\t]+repeating|end[ \\t]+definition|is[ \\t]+the[ \\t]+same[ \\t]+as|does[ \\t]+not[ \\t]+equal|provided[ \\t]+that|multiplied[ \\t]+by|otherwise[ \\t]+if|skip[ \\t]+to[ \\t]+next|is[ \\t]+more[ \\t]+than|is[ \\t]+less[ \\t]+than|end[ \\t]+program|is[ \\t]+equal[ \\t]+to|is[ \\t]+at[ \\t]+least|followed[ \\t]+by|end[ \\t]+repeat|is[ \\t]+at[ \\t]+most|divided[ \\t]+by|increment|otherwise|give[ \\t]+back|end[ \\t]+while|result[ \\t]+of|increase|subtract|decrease|multiply|continue|is[ \\t]+below|added[ \\t]+to|display|else[ \\t]+if|declare|execute|perform|exceeds|assign|reduce|divide|repeat|define|return|prompt|end[ \\t]+if|equals|is[ \\t]+not|print|while|break|minus|times|show|make|else|loop|halt|plus|say|set|let|add|run|ask|and|not|is|if|is|or|to|from|be|by|as|with|returning|save[ \\t]+the[ \\t]+answer|equal[ \\t]+to)\\b"
+    }
+  ]
+}

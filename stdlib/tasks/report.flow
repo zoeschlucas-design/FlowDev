@@ -1,0 +1,3 @@
+Ask "Opening balance" and save the answer as opening as decimal
+Ask "Amount received" and save the answer as received as decimal
+Say "Closing balance: " followed by (opening plus received)

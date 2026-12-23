@@ -1,0 +1,3 @@
+Set reading to 125
+Say result of core contains with (reading, 0, 100)
+Say result of core clamp with (reading, 0, 100)

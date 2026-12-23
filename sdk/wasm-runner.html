@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Flow · WebAssembly runner</title>
+  <style>
+    body {
+      font: 17px/1.6 system-ui;
+      background: #11202a;
+      color: #ecf6fc;
+      max-width: 48rem;
+      margin: 8vh auto;
+      padding: 0 6vw;
+    }
+    small {
+      color: #76ead0;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+    }
+    h1 {
+      line-height: 1.2;
+    }
+    code,
+    pre {
+      font: 16px/1.6 monospace;
+    }
+    pre {
+      background: #09151f;
+      padding: 1.2em;
+      min-height: 9em;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      border-radius: 10px;
+      max-height: 45vh;
+      overflow: auto;
+    }
+    button,
+    input::file-selector-button {
+      background: #76ead0;
+      color: #11202a;
+      font-weight: 700;
+      padding: 0.8em 1.3em;
+      border: 0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.5;
+    }
+    input {
+      max-width: 100%;
+      margin: 1em 0;
+    }
+  </style>
+  <small>FLOW / OFFLINE TOOLS</small>
+  <h1>Run a WebAssembly program</h1>
+  <p>
+    Choose a trusted module built with <code>flow wasm</code>. Your file stays
+    on this device.
+  </p>
+  <input type="file" accept=".wasm" aria-label="Flow WebAssembly file" />
+  <button disabled>Run program</button>
+  <p role="status">Waiting for a file</p>
+  <pre aria-label="Program output"></pre>
+  <script>
+    function execute() {
+      self.onmessage = async ({ data: file }) => {
+        try {
+          const { instance } = await WebAssembly.instantiate(
+            await file.arrayBuffer(),
+            {},
+          );
+          const { run, length, memory } = instance.exports;
+          const code = run();
+          const n = length.value;
+          if (!Number.isInteger(n) || n < 0 || n > 4194304)
+            throw Error("Invalid Flow output size");
+          const text = new TextDecoder("utf-8", { fatal: true }).decode(
+            new Uint8Array(memory.buffer, 0, n),
+          );
+          const errors = {
+            3001: "Numeric overflow",
+            3005: "Negative repeat count",
+            3008: "Step or output limit reached",
+          };
+          postMessage([
+            code
+              ? "F" + code + " · " + (errors[code] || "Program error")
+              : "Finished",
+            text,
+          ]);
+        } catch (error) {
+          postMessage(["Unable to run this module", error.message]);
+        }
+      };
+    }
+    const input = document.querySelector("input"),
+      button = document.querySelector("button");
+    const statusLine = document.querySelector("[role=status]"),
+      output = document.querySelector("pre");
+    input.onchange = () => {
+      button.disabled = !input.files.length;
+      statusLine.textContent = button.disabled ? "Waiting for a file" : "Ready";
+      output.textContent = "";
+    };
+    button.onclick = () => {
+      const url = URL.createObjectURL(
+        new Blob(["(" + execute.toString() + ")()"], {
+          type: "text/javascript",
+        }),
+      );
+      let worker, timer;
+      function finish(message, text) {
+        clearTimeout(timer);
+        worker?.terminate();
+        URL.revokeObjectURL(url);
+        statusLine.textContent = message;
+        output.textContent = text;
+        input.disabled = button.disabled = false;
+      }
+      try {
+        worker = new Worker(url);
+        input.disabled = button.disabled = true;
+        statusLine.textContent = "Running…";
+        output.textContent = "";
+        worker.onmessage = ({ data }) => finish(...data);
+        worker.onerror = () =>
+          finish(
+            "Worker failed",
+            "Check browser support for local Web Workers.",
+          );
+        timer = setTimeout(() => finish("Stopped after 10 seconds", ""), 10000);
+        worker.postMessage(input.files[0]);
+      } catch (error) {
+        finish("Unable to start", error.message);
+      }
+    };
+  </script>
+</html>

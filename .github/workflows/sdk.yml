@@ -1,0 +1,76 @@
+name: Verify Flow SDK
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  sdk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - run: rustup default stable
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - run: python sdk/benchmark-packages.py
+      - run: python sdk/benchmark-native.py
+      - run: python sdk/benchmark-advanced.py
+      - run: node tests/wasm.mjs
+      - run: cargo test --release --lib benchmark -- --ignored --nocapture --test-threads=1
+      - working-directory: editors/vscode
+        run: |
+          npm ci
+          npm test
+          npm run package
+      - run: python sdk/package.py --verify
+      - name: Windows installer and isolated smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          $stage = (Resolve-Path "target/sdk/*/Flow").Path
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" "/DSTAGE=$stage" sdk/setup.nsi
+          if ($LASTEXITCODE) { throw 'NSIS failed' }
+          $process = Start-Process target/sdk/Flow-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
+          if ($process.ExitCode) { throw 'Installation failed' }
+          $sdk = "$env:LOCALAPPDATA\Programs\FlowSDK"
+          & "$sdk\bin\flow.exe" "$sdk\examples\hello.flow"
+          if ($LASTEXITCODE) { throw 'Installed compiler failed' }
+          if (([Environment]::GetEnvironmentVariable('Path','User') -split ';') -notcontains "$sdk\bin") { throw 'PATH missing' }
+          Start-Process "$sdk\uninstall.exe" -ArgumentList '/S' -Wait
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flow-sdk-${{ matrix.os }}
+          path: |
+            target/sdk/*.zip
+            target/sdk/*.exe
+            editors/vscode/*.vsix
+          if-no-files-found: error
+  metadata:
+    needs: sdk
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sync verified milestone description when authorized
+        env:
+          GH_TOKEN: ${{ secrets.FLOW_METADATA_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Repository description unchanged. Missing Administration write permission."
+            exit 0
+          fi
+          gh repo edit "$GITHUB_REPOSITORY" --description "$(cat .github/description.txt)"

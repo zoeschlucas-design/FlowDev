@@ -1,0 +1,8 @@
+[package]
+name="flow"
+version="0.1.0"
+edition="2021"
+default-run="flow"
+publish=false
+[profile.release]
+overflow-checks=true

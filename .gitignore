@@ -1,3 +1,4 @@
 /target/
 *.flowb
 .DS_Store
+/sdk/__pycache__/
