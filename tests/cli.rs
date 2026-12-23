@@ -702,3 +702,21 @@ fn debugger_input_is_separate_from_commands() {
     assert!(trace.contains("@local\tperson\tText\t\"step\""));
     fs::remove_file(file).unwrap()
 }
+
+#[test]
+fn debugger_reports_only_statement_lines_in_source_order() {
+    for (file, lines) in [
+        ("balance", "1 2 4 5 7"),
+        ("repetition", "1 2"),
+        ("functions", "2 6 9 10 11"),
+    ] {
+        let output = Command::new(FLOW)
+            .args(["debug", &format!("examples/{file}.flow")])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        assert!(output.stdout.is_empty());
+        let trace = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(trace.lines().next().unwrap(), format!("@lines\t{lines}"));
+    }
+}

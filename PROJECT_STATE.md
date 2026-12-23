@@ -106,3 +106,13 @@ Only source statements stop. Breakpoint updates apply at resume and non-executab
 ## 0.1-dev · macOS SDK install evidence · 26/50
 
 [Actions run 51230552255](https://github.com/zoeschlucas-design/Flow/actions/runs/51230552255) passed all three SDK jobs at d1c4663. The macOS runner extracted the ZIP, checked hashes, installed twice in a temporary home, verified a single PATH entry and invoked Flow through the shell profile. FLOW_CAPABILITIES.md now counts the macOS installation checkpoint. This evidence covers the runner-built SDK. Retain separate checks for Intel and Apple Silicon downloads. See [run 51231293862](https://github.com/zoeschlucas-design/Flow/actions/runs/51231293862) for the subsequent debugger revision.
+
+## 0.1-dev · Compiler-verified source breakpoints · 26/50
+
+The runtime now reports sorted statement locations from the checked program once per debug launch in src/runtime.rs and src/runtime/debug.rs. The VS Code adapter associates pending requests with IDs and emits DAP changes after loading. Replacing breakpoints while paused uses the same locations. No grammar changes. Use matching compiler and extension versions. A verified breakpoint is executable if reached. Updates during execution still apply at resume. Unreachable branches can have valid locations.
+
+Linux x64 results: formatting and strict Clippy passed. 88 Rust tests passed in each of debug and release. tests/cli.rs checks the exact location map across three examples. All five editor integration tests passed, including duplicate lines with unsupported conditions. The isolated VS Code host test in editors/vscode/test/host.js confirmed balance.flow line 3 stayed unverified and line 5 stopped with the expected stack before a clean exit. Updated the extension README, capability matrix and pending metadata. GitHub description writes remain blocked by HTTP 403.
+
+Three release benchmarks passed. Medians were 14.071 ms for 10,001 statements compiled, 11.709 ms for 100,000 increments, 1.819/4.276/13.830 ms for FlowB encode/load/run and 4.825 ms for 100,000 appends. Process high-water mark was 16,320 KiB at the source measurement. No debugger performance claim.
+
+Previous fa02669 passed Windows and Linux CI. Confirm macOS independently. Next expand standalone native coverage with differential tests, keeping modules proposal-only. This fix improves an existing checkpoint without adding a point.

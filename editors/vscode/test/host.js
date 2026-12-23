@@ -52,19 +52,34 @@ exports.run = async () => {
   });
   await vscode.commands.executeCommand("flow.run");
   assert.equal(await exit, 0);
+  const points = [2, 4].map(
+    (row) =>
+      new vscode.SourceBreakpoint(
+        new vscode.Location(uri, new vscode.Position(row, 0)),
+      ),
+  );
+  vscode.debug.addBreakpoints(points);
   const sessionCheck = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(Error("No debugger exit")), 20000);
     let checked = false;
+    const verified = new Map();
     const hook = vscode.debug.registerDebugAdapterTrackerFactory("flow", {
       createDebugAdapterTracker(session) {
         return {
           onDidSendMessage: async (msg) => {
             try {
+              if (msg.event === "breakpoint") {
+                const point = msg.body.breakpoint;
+                verified.set(point.line, point.verified);
+              }
               if (msg.event === "stopped") {
+                assert.equal(msg.body.reason, "breakpoint");
+                assert.equal(verified.get(3), false);
+                assert.equal(verified.get(5), true);
                 const result = await session.customRequest("stackTrace", {
                   threadId: 1,
                 });
-                assert.equal(result.stackFrames[0].line, 1);
+                assert.equal(result.stackFrames[0].line, 5);
                 checked = true;
                 await session.customRequest("continue", { threadId: 1 });
               }
@@ -89,9 +104,9 @@ exports.run = async () => {
       request: "launch",
       name: "Flow smoke test",
       program: uri.fsPath,
-      stopOnEntry: true,
+      stopOnEntry: false,
     }),
   );
-  await sessionCheck;
+  await sessionCheck.finally(() => vscode.debug.removeBreakpoints(points));
   console.log("FLOW HOST PASS");
 };

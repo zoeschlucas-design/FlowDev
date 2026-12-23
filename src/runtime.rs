@@ -295,7 +295,7 @@ pub fn execute(
 ) -> Res<()> {
     let program = typed.into_program();
     let mut vm = Vm {
-        debug: debug.then(debug::Debugger::new),
+        debug: debug.then(|| debug::Debugger::new(&program)),
         defs: &program.defs,
         input: &mut input,
         output: &mut output,

@@ -23,7 +23,7 @@ Use the play button to save and run. Type `repeat` or `define` and choose a snip
 
 Open a saved Flow file and press **F5** with **Launch Flow**. Set a breakpoint on an executable statement or set `"stopOnEntry": true` in the launch configuration. Use Step Into, Step Over, Step Out and Continue. Inspect the Call Stack and Locals views. Program output appears in the Debug Console. Answer Ask prompts in the input box. Run Without Debugging uses the terminal.
 
-Use a matching SDK with `flow debug` support. Breakpoints take effect on resume. Comments and block terminators never stop, even if marked. For repeated stops inside a loop, mark a statement in its body. Inspection shows up to 128 sorted locals per frame, text previews of 160 characters and item counts for lists. Live pause, editing variables, conditional breakpoints and debugging compiled files are unavailable.
+Use a matching SDK with `flow debug` support. Breakpoints take effect on resume. Breakpoints start pending. The compiler identifies executable statements in the loaded source, including function bodies and nested branches. Blank lines, comments, block terminators and unsupported conditions remain unverified. A verified line stops only if execution reaches it. For repeated stops inside a loop, mark a statement in its body. Inspection shows up to 128 sorted locals per frame, text previews of 160 characters and item counts for lists. Live pause, editing variables, conditional breakpoints and debugging compiled files are unavailable.
 
 ## Build and verify
 

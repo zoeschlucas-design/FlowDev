@@ -39,7 +39,35 @@ fn locals(frame: &Frame) -> Vec<String> {
         .collect()
 }
 impl Debugger {
-    pub(super) fn new() -> Self {
+    pub(super) fn new(program: &Program) -> Self {
+        // Report only locations where Vm::block invokes before().
+        fn collect(body: &Block, lines: &mut BTreeSet<usize>) {
+            for (pos, stmt) in body {
+                lines.insert(pos.line);
+                match stmt {
+                    Stmt::If(arms) => {
+                        for (_, body) in arms {
+                            collect(body, lines);
+                        }
+                    }
+                    Stmt::Loop(_, _, body) => collect(body, lines),
+                    _ => {}
+                }
+            }
+        }
+        let mut lines = BTreeSet::new();
+        collect(&program.body, &mut lines);
+        for def in program.defs.values() {
+            collect(&def.body, &mut lines);
+        }
+        eprintln!(
+            "@lines\t{}",
+            lines
+                .into_iter()
+                .map(|n| n.to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        );
         Self {
             stack: vec![("program".into(), Pos::default(), vec![])],
             breakpoints: BTreeSet::new(),

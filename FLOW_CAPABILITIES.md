@@ -48,7 +48,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Compiler-backed LSP | Verified | P0 | stdio and IPC tests, hover, completion, definition, references, rename, diagnostics. Single document. |
 | Formatting | Tested | P1 | Compiler-backed canonical formatting with normalized program comparison. CLI, LSP and Linux desktop verified. |
 | Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
-| DAP | Verified | P1 | Linux x64 VS Code launch and continue, adapter tests for statement breakpoints, stepping, frames and locals. Source only. |
+| DAP | Verified | P1 | Linux x64 VS Code launch, executable line verification and continue, adapter tests for statement breakpoints, stepping, frames and locals. Source only. |
 | Portable SDK and CI | In development | P0 | Ubuntu, Windows and macOS jobs passed at d1c4663. Check later revisions independently. |
 | Structured bytecode, validation and disassembly | Tested | P0 | Experimental formats 1 and 2, Linux and Windows. See docs/FLOWB.md. Compatibility is provisional. |
 | FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |

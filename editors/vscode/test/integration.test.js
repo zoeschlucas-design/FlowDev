@@ -317,11 +317,36 @@ test(
     }
     await send("initialize");
     await send("launch", { program, stopOnEntry: true });
-    await send("setBreakpoints", {
+    const updates = [];
+    events.on("breakpoint", (e) => updates.push(e.breakpoint));
+    const pending = await send("setBreakpoints", {
       source: { path: program },
-      breakpoints: [{ line: 6 }],
+      breakpoints: [
+        { line: 6 },
+        { line: 3 },
+        { line: 4 },
+        { line: 6, condition: "false" },
+      ],
     });
+    assert.ok(pending.breakpoints.every((x) => !x.verified));
     await stop("configurationDone", "entry", 9);
+    assert.deepEqual(
+      updates.map((x) => x.id),
+      pending.breakpoints.map((x) => x.id),
+    );
+    assert.deepEqual(
+      updates.map((x) => x.verified),
+      [true, false, false, false],
+    );
+    assert.match(updates[1].message, /No executable/);
+    const active = await send("setBreakpoints", {
+      source: { path: program },
+      breakpoints: [{ line: 6 }, { line: 99 }],
+    });
+    assert.deepEqual(
+      active.breakpoints.map((x) => x.verified),
+      [true, false],
+    );
     const stack = await stop("stepIn", "step", 2);
     assert.deepEqual(
       stack.map((x) => x.name),

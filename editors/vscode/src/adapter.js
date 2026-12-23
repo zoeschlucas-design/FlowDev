@@ -11,6 +11,7 @@ class Adapter {
     this.seq = 0;
     this.frames = [];
     this.points = new Map();
+    this.nextPoint = 1;
     this.listener = api.tasks.onDidEndTaskProcess(({ execution, exitCode }) => {
       if (this.task && execution === this.task) this.finish(exitCode);
     });
@@ -26,14 +27,36 @@ class Adapter {
   }
   resume(mode) {
     if (!this.paused) throw Error("Flow is not paused.");
-    const points = this.points.get(this.program) || [];
+    const points = (this.points.get(this.program) || [])
+      .filter((x) => this.describe(this.program, x).verified)
+      .map((x) => x.line);
     this.paused = false;
     this.frames = [];
     this.proc.stdin.write([mode, ...points].join(" ") + "\n");
   }
+  describe(source, point) {
+    const { id, line } = point;
+    let message;
+    if (!point.valid)
+      message = "Choose a positive line without a condition or log message.";
+    else if (this.program && source !== this.program)
+      message = "Only the launched file is available.";
+    else if (!this.lines) message = "Waiting for executable lines from Flow.";
+    else if (!this.lines.has(line))
+      message = "No executable statement starts on this line.";
+    return { id, line, verified: !message, message };
+  }
   async read(line) {
     const [kind, a, b, c] = line.split("\t");
-    if (kind === "@frame") {
+    if (kind === "@lines") {
+      this.lines = new Set(a ? a.split(" ").map(Number) : []);
+      for (const [source, points] of this.points)
+        for (const point of points)
+          this.event("breakpoint", {
+            reason: "changed",
+            breakpoint: this.describe(source, point),
+          });
+    } else if (kind === "@frame") {
       this.frames.push({
         name: a,
         line: Number(b),
@@ -50,7 +73,11 @@ class Adapter {
       this.paused = true;
       let reason = a;
       if (reason === "entry" && !this.stopOnEntry) {
-        if (!this.points.get(this.program)?.includes(this.frames[0].line))
+        if (
+          !this.points
+            .get(this.program)
+            ?.some((x) => x.valid && x.line === this.frames[0].line)
+        )
           return this.resume("go");
         reason = "breakpoint";
       }
@@ -132,25 +159,18 @@ class Adapter {
         case "setBreakpoints": {
           const source = path.resolve(args.source.path);
           const requested = args.breakpoints || [];
-          const lines = requested
-            .filter(
-              (x) =>
-                Number.isSafeInteger(x.line) &&
-                x.line > 0 &&
-                !x.condition &&
-                !x.hitCondition &&
-                !x.logMessage,
-            )
-            .map((x) => x.line);
-          this.points.set(source, lines);
-          respond({
-            breakpoints: requested.map((x) => ({
-              line: x.line,
-              verified:
-                lines.includes(x.line) &&
-                (!this.program || source === this.program),
-            })),
-          });
+          const points = requested.map((x) => ({
+            id: this.nextPoint++,
+            line: x.line,
+            valid:
+              Number.isSafeInteger(x.line) &&
+              x.line > 0 &&
+              !x.condition &&
+              !x.hitCondition &&
+              !x.logMessage,
+          }));
+          this.points.set(source, points);
+          respond({ breakpoints: points.map((x) => this.describe(source, x)) });
           break;
         }
         case "threads":
