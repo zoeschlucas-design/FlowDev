@@ -15,7 +15,9 @@ Enter a block such as If, Repeat, While or Define over several lines. The entry
 runs once its closing marker arrives. Failed entries change nothing.";
 
 fn incomplete(source: &str, error: &Error) -> bool {
-    if error.1 != 1003 || !error.2.starts_with("Expected 'end ") {
+    if error.1 != 1003
+        || (!error.2.starts_with("Expected 'end ") && error.2 != "Expected 'On error as'")
+    {
         return false;
     }
     // A missing closing marker at the end of input points at the opening

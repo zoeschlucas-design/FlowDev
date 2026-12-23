@@ -38,8 +38,8 @@ impl Emitter {
             if def
                 .params
                 .iter()
-                .map(|p| p.1)
-                .chain(def.result)
+                .map(|p| p.1.clone())
+                .chain(def.result.clone())
                 .any(|t| !matches!(t, Ty::Whole | Ty::Boolean))
             {
                 return Err(unsupported(def.p, "non-scalar parameters or results"));

@@ -428,6 +428,28 @@ fn rewrite_expr(
                 rewrite_expr(item, local_prefix, local_defs, imports, index)?;
             }
         }
+        Kind::Map(_, _, entries) => {
+            for (k, v) in entries {
+                rewrite_expr(k, local_prefix, local_defs, imports, index)?;
+                rewrite_expr(v, local_prefix, local_defs, imports, index)?;
+            }
+        }
+        Kind::MapGet(m, k) | Kind::MapHas(m, k) => {
+            rewrite_expr(m, local_prefix, local_defs, imports, index)?;
+            rewrite_expr(k, local_prefix, local_defs, imports, index)?;
+        }
+        Kind::Count(m) => {
+            rewrite_expr(m, local_prefix, local_defs, imports, index)?;
+        }
+        Kind::RecordNew(_, fields) => {
+            for (_, v) in fields {
+                rewrite_expr(v, local_prefix, local_defs, imports, index)?;
+            }
+        }
+        Kind::Field(_, r) => {
+            rewrite_expr(r, local_prefix, local_defs, imports, index)?;
+        }
+        Kind::EnumLit(..) => (),
         Kind::Item(i, list) => {
             rewrite_expr(i, local_prefix, local_defs, imports, index)?;
             rewrite_expr(list, local_prefix, local_defs, imports, index)?;
@@ -468,8 +490,32 @@ fn rewrite_block(
 ) -> Res<()> {
     for (p, stmt) in block {
         match stmt {
-            Stmt::Append(_, e) | Stmt::Say(e) | Stmt::Set(_, _, e) => {
+            Stmt::Append(_, e) | Stmt::Say(e) | Stmt::Set(_, _, e) | Stmt::SetField(_, _, e) => {
                 rewrite_expr(e, local_prefix, local_defs, imports, index)?;
+            }
+            Stmt::SetEntry(_, k, v) => {
+                rewrite_expr(k, local_prefix, local_defs, imports, index)?;
+                rewrite_expr(v, local_prefix, local_defs, imports, index)?;
+            }
+            Stmt::RemoveEntry(_, k) => {
+                rewrite_expr(k, local_prefix, local_defs, imports, index)?;
+            }
+            Stmt::Fail(code, msg) => {
+                rewrite_expr(code, local_prefix, local_defs, imports, index)?;
+                rewrite_expr(msg, local_prefix, local_defs, imports, index)?;
+            }
+            Stmt::Match(target, arms, otherwise) => {
+                rewrite_expr(target, local_prefix, local_defs, imports, index)?;
+                for (_, body) in arms {
+                    rewrite_block(body, local_prefix, local_defs, imports, index)?;
+                }
+                if let Some(body) = otherwise {
+                    rewrite_block(body, local_prefix, local_defs, imports, index)?;
+                }
+            }
+            Stmt::Try(try_body, _, catch_body) => {
+                rewrite_block(try_body, local_prefix, local_defs, imports, index)?;
+                rewrite_block(catch_body, local_prefix, local_defs, imports, index)?;
             }
             Stmt::Ask(..) | Stmt::Break | Stmt::Continue | Stmt::Halt => (),
             Stmt::Return(Some(e)) => {
@@ -572,11 +618,45 @@ pub fn compile_source(
     let mut display_names = HashMap::new();
     let mut merged_defs = HashMap::new();
     let mut merged_order = Vec::new();
+    // Record and choice names are not mangled, so every type name must be
+    // unique across the root program and all imported modules.
+    let mut merged_records = std::mem::take(&mut root.records);
+    let mut merged_record_order = std::mem::take(&mut root.record_order);
+    let mut merged_enums = std::mem::take(&mut root.enums);
+    let mut merged_enum_order = std::mem::take(&mut root.enum_order);
 
     for (i, mut m) in modules.into_iter().enumerate() {
         let prefix = &index[i].prefix;
-        let local_defs = &index[i].defined;
         let pkg = &index[i].pkg;
+        for name in std::mem::take(&mut m.program.record_order) {
+            let def = m.program.records.remove(&name).unwrap();
+            if merged_records.contains_key(&name) || merged_enums.contains_key(&name) {
+                return Err(def
+                    .p
+                    .err(
+                        2003,
+                        format!("Duplicate type definition '{name}' in '{pkg}'"),
+                    )
+                    .render_in(&sources));
+            }
+            merged_record_order.push(name.clone());
+            merged_records.insert(name, def);
+        }
+        for name in std::mem::take(&mut m.program.enum_order) {
+            let def = m.program.enums.remove(&name).unwrap();
+            if merged_records.contains_key(&name) || merged_enums.contains_key(&name) {
+                return Err(def
+                    .p
+                    .err(
+                        2003,
+                        format!("Duplicate type definition '{name}' in '{pkg}'"),
+                    )
+                    .render_in(&sources));
+            }
+            merged_enum_order.push(name.clone());
+            merged_enums.insert(name, def);
+        }
+        let local_defs = &index[i].defined;
         for name in m.program.order {
             let mut def = m.program.defs.remove(&name).unwrap();
             rewrite_block(&mut def.body, Some(prefix), local_defs, &m.imports, &index)
@@ -608,6 +688,10 @@ pub fn compile_source(
         order: merged_order,
         imports: vec![],
         exports: vec![],
+        records: merged_records,
+        record_order: merged_record_order,
+        enums: merged_enums,
+        enum_order: merged_enum_order,
     };
 
     let typed =

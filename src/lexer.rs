@@ -1,5 +1,5 @@
 use super::*;
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Token {
     pub p: Pos,
     pub raw: String,

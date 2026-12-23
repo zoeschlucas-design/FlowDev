@@ -57,8 +57,12 @@ struct FrameStats {
 
 fn check_expr(e: &Expr, depth: usize, stats: &mut FrameStats, allow_lit_text: bool) -> Res<()> {
     stats.max_depth = stats.max_depth.max(depth);
-    if matches!(e.ty, Some(Ty::List(_))) {
-        return Err(heap_err(e.p, "dynamic list value"));
+    match &e.ty {
+        Some(Ty::List(_)) => return Err(heap_err(e.p, "dynamic list value")),
+        Some(Ty::Map(..)) => return Err(heap_err(e.p, "dynamic map value")),
+        Some(Ty::Record(_)) => return Err(heap_err(e.p, "dynamic record value")),
+        Some(Ty::Error) => return Err(heap_err(e.p, "dynamic error value")),
+        _ => {}
     }
     if matches!(e.ty, Some(Ty::Text))
         && !(allow_lit_text && matches!(e.kind, Kind::Lit(Value::Text(_))))
@@ -69,6 +73,13 @@ fn check_expr(e: &Expr, depth: usize, stats: &mut FrameStats, allow_lit_text: bo
         Kind::List(_, _) => return Err(heap_err(e.p, "list literal")),
         Kind::Item(_, _) => return Err(heap_err(e.p, "dynamic list indexing")),
         Kind::Length(_) => return Err(heap_err(e.p, "dynamic list length")),
+        Kind::Map(..) => return Err(heap_err(e.p, "map literal")),
+        Kind::MapGet(..) => return Err(heap_err(e.p, "dynamic map lookup")),
+        Kind::MapHas(..) => return Err(heap_err(e.p, "dynamic map lookup")),
+        Kind::Count(_) => return Err(heap_err(e.p, "dynamic map count")),
+        Kind::RecordNew(..) => return Err(heap_err(e.p, "record value")),
+        Kind::Field(..) => return Err(heap_err(e.p, "record field access")),
+        Kind::EnumLit(..) => {}
         Kind::Lit(Value::Whole(_) | Value::Boolean(_)) => {}
         Kind::Lit(Value::Text(_)) => {
             if !allow_lit_text {
@@ -95,10 +106,32 @@ fn check_expr(e: &Expr, depth: usize, stats: &mut FrameStats, allow_lit_text: bo
     Ok(())
 }
 
+fn check_expr_error_binding(p: Pos) -> Res<()> {
+    Err(heap_err(p, "structured error handling"))
+}
+
 fn check_block(body: &Block, vars: &mut HashSet<String>, stats: &mut FrameStats) -> Res<()> {
     for (p, stmt) in body {
         match stmt {
             Stmt::Append(_, _) => return Err(heap_err(*p, "list append")),
+            Stmt::SetField(..) => return Err(heap_err(*p, "record field assignment")),
+            Stmt::SetEntry(..) => return Err(heap_err(*p, "map entry assignment")),
+            Stmt::RemoveEntry(..) => return Err(heap_err(*p, "map entry removal")),
+            Stmt::Fail(..) => return Err(heap_err(*p, "dynamic error value")),
+            Stmt::Match(target, arms, otherwise) => {
+                check_expr(target, 1, stats, false)?;
+                for (_, b) in arms {
+                    check_block(b, vars, stats)?;
+                }
+                if let Some(b) = otherwise {
+                    check_block(b, vars, stats)?;
+                }
+            }
+            Stmt::Try(try_body, _, catch_body) => {
+                check_expr_error_binding(*p)?;
+                check_block(try_body, vars, stats)?;
+                check_block(catch_body, vars, stats)?;
+            }
             Stmt::Ask(_, _, _) => return Err(heap_err(*p, "interactive runtime input")),
             Stmt::Say(e) => check_expr(e, 1, stats, true)?,
             Stmt::Set(name, ty, e) => {
@@ -193,8 +226,8 @@ pub(super) fn validate(program: &Program, limits: EmbeddedLimits) -> Res<Embedde
         if def
             .params
             .iter()
-            .map(|p| p.1)
-            .chain(def.result)
+            .map(|p| p.1.clone())
+            .chain(def.result.clone())
             .any(|t| !matches!(t, Ty::Whole | Ty::Boolean))
         {
             return Err(heap_err(def.p, "non-scalar function signature"));

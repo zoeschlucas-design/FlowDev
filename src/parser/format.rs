@@ -30,13 +30,54 @@ fn words(tokens: &[Token], collections: bool, modules: bool) -> String {
     }
     text
 }
-fn statement(tokens: &[Token], collections: bool, modules: bool) -> (String, &'static str) {
+fn statement(
+    tokens: &[Token],
+    collections: bool,
+    modules: bool,
+    in_record: bool,
+    in_choice: bool,
+) -> (String, &'static str) {
     let mut l = Line::with_profile(tokens, collections, modules);
-    let (phrase, op) = l.lookup();
     let render = |start: usize, end: usize| {
         // The slice includes one extra token as Line's end sentinel.
         words(&tokens[start..=end], collections, modules)
     };
+    if l.matches("end record") {
+        return ("End record".into(), "endrecord");
+    }
+    if l.matches("end choice") {
+        return ("End choice".into(), "endchoice");
+    }
+    if l.matches("end match") {
+        return ("End match".into(), "endmatch");
+    }
+    if l.matches("end try") {
+        return ("End try".into(), "endtry");
+    }
+    if in_record {
+        return (render(0, l.end), "fielddecl");
+    }
+    if in_choice {
+        return (render(0, l.end), "variantdecl");
+    }
+    if l.matches("on error as") {
+        return (format!("On error as {}", render(3, l.end)), "onerror");
+    }
+    if l.key() == "when" && !is_bare_assign(tokens) {
+        return (format!("When {}", render(1, l.end)), "when");
+    }
+    if l.key() == "match" && !is_bare_assign(tokens) {
+        return (format!("Match {}", render(1, l.end)), "match");
+    }
+    if l.key() == "try" && !is_bare_assign(tokens) {
+        return ("Try".into(), "try");
+    }
+    if l.matches("fail with code") {
+        return (format!("Fail with code {}", render(3, l.end)), "fail");
+    }
+    if l.matches("remove entry") {
+        return (format!("Remove entry {}", render(2, l.end)), "removeentry");
+    }
     if collections && l.key() == "append" {
         return (format!("Append {}", render(1, l.end)), "append");
     }
@@ -45,6 +86,24 @@ fn statement(tokens: &[Token], collections: bool, modules: bool) -> (String, &'s
     }
     if modules && l.key() == "export" {
         return (format!("Export {}", render(1, l.end)), "export");
+    }
+    let (phrase, op) = l.lookup();
+    if op == "define" {
+        l.take(phrase);
+        if l.take("record") {
+            return (format!("Define record {}", render(l.i, l.end)), "record");
+        }
+        if l.take("choice") {
+            return (format!("Define choice {}", render(l.i, l.end)), "choice");
+        }
+        return (format!("Define {}", render(l.i, l.end)), "define");
+    }
+    if op == "set"
+        && phrase == "set"
+        && tokens.len() > 2
+        && matches!(tokens[1].key.as_str(), "field" | "entry")
+    {
+        return (format!("Set {}", render(1, l.end)), "set");
     }
     if op.is_empty()
         || matches!(
@@ -89,16 +148,48 @@ fn rewrite_lines(source: &str, collections: bool, modules: bool, unit: &str) -> 
     let lines = lexer::lex_in(source, 0, modules)?;
     let mut lines = lines.iter().peekable();
     let mut depth = 0usize;
+    let mut in_record = false;
+    let mut in_choice = false;
+    let mut in_match_arm: Vec<bool> = vec![];
     let mut out = String::new();
     for (i, raw) in source.split_inclusive('\n').enumerate() {
         let row = raw.trim_end_matches(['\r', '\n']);
         let ending = &raw[row.len()..];
         if lines.peek().is_some_and(|ts| ts[0].p.line == i + 1) {
             let tokens = lines.next().unwrap();
-            let (s, op) = statement(tokens, collections, modules);
-            let alt = matches!(op, "elseif" | "else");
-            if alt || matches!(op, "endif" | "endwhile" | "endrepeat" | "enddef") {
-                depth -= 1
+            let (s, op) = statement(tokens, collections, modules, in_record, in_choice);
+            let alt = matches!(op, "elseif" | "else" | "onerror");
+            if op == "when" {
+                if let Some(has_arm) = in_match_arm.last_mut() {
+                    if *has_arm {
+                        depth -= 1;
+                    }
+                    *has_arm = true;
+                }
+            } else if alt
+                || matches!(
+                    op,
+                    "endif"
+                        | "endwhile"
+                        | "endrepeat"
+                        | "enddef"
+                        | "endrecord"
+                        | "endchoice"
+                        | "endtry"
+                )
+            {
+                depth -= 1;
+            } else if op == "endmatch" {
+                if in_match_arm.pop().unwrap_or(false) {
+                    depth -= 1;
+                }
+                depth -= 1;
+            }
+            if op == "endrecord" {
+                in_record = false;
+            }
+            if op == "endchoice" {
+                in_choice = false;
             }
             out.push_str(&unit.repeat(depth));
             out.push_str(&s);
@@ -115,8 +206,23 @@ fn rewrite_lines(source: &str, collections: bool, modules: bool, unit: &str) -> 
                 out.push_str(" #");
                 out.push_str(comment)
             }
-            if alt || matches!(op, "if" | "while" | "repeat" | "define") {
-                depth += 1
+            if op == "when"
+                || alt
+                || matches!(
+                    op,
+                    "if" | "while" | "repeat" | "define" | "record" | "choice" | "match" | "try"
+                )
+            {
+                depth += 1;
+            }
+            if op == "record" {
+                in_record = true;
+            }
+            if op == "choice" {
+                in_choice = true;
+            }
+            if op == "match" {
+                in_match_arm.push(false);
             }
         } else if !row.trim().is_empty() {
             out.push_str(&unit.repeat(depth));
