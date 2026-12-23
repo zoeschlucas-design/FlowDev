@@ -116,3 +116,13 @@ Linux x64 results: formatting and strict Clippy passed. 88 Rust tests passed in 
 Three release benchmarks passed. Medians were 14.071 ms for 10,001 statements compiled, 11.709 ms for 100,000 increments, 1.819/4.276/13.830 ms for FlowB encode/load/run and 4.825 ms for 100,000 appends. Process high-water mark was 16,320 KiB at the source measurement. No debugger performance claim.
 
 Previous fa02669 passed Windows and Linux CI. Confirm macOS independently. Next expand standalone native coverage with differential tests, keeping modules proposal-only. This fix improves an existing checkpoint without adding a point.
+
+## 0.1-dev · Native x64 functions and procedures · 26/50
+
+src/native/calls.rs and mod.rs implement direct call fixups, per-invocation locals, parameter copies, early returns, recursive calls and call/depth checks. src/native/optimize.rs documents live register preservation. The calling convention is private. No new Flow syntax. Whole and Boolean parameters and results work in the native subset. Decimal, Text and list signatures remain unsupported. Keep using source or FlowVM for general text, Ask, collections and decimal calculations. Native support expands an existing checkpoint.
+
+tests/native.rs compares optimized and unoptimized standalone binaries against source with the source removed before executable launch and PATH cleared. Coverage includes nested calls across register spills, recursion, isolated parameters, Boolean short-circuiting, overflow, resource limits and tight step budgets. Added examples/factorial.flow and its expected stdout fixture, updated README, docs/NATIVE.md, FLOW_CAPABILITIES.md and the pending repository description. GitHub metadata access remains blocked by the previously observed 403.
+
+Linux x64 release process medians from sdk/benchmark-native.py (11 runs per mode, includes startup) for 10,000 calls were 7.025 ms source, 5.031 ms FlowB, 0.376 ms unoptimized and 0.362 ms optimized native. The 100,000 iteration integer loop measured 13.324, 16.900, 0.633 and 0.535 ms respectively. Measurements cover these two small workloads only. Prior 12dba2d passed Ubuntu and Windows CI with macOS still queued at inspection.
+
+Verification passed for formatting, strict Clippy and 90 Rust tests per profile (debug and release, three separate benchmark tests excluded). All five SDK examples matched source and bytecode fixtures on Linux. Linux SDK install and repeat install passed. Rebuilt the VSIX, Windows installer, Windows x64 and both macOS development ZIPs. Cross-build success does not establish runtime parity on those platforms. Next verify the Windows call ABI through CI and add native text argument handling with bounded allocation. Modules remain proposal-only.

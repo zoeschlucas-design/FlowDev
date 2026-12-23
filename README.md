@@ -84,6 +84,7 @@ To transport a locked project without its package store, copy Flow.pkg and Flow.
 ```sh
 flow native windows-x64 examples/balance.flow -o balance.exe
 flow native linux-x64 examples/balance.flow -o balance
+flow native linux-x64 examples/factorial.flow -o factorial
 ```
 
 The [native backend](docs/NATIVE.md) emits standalone applications for a checked subset of Flow. Unsupported features are diagnosed before writing the executable.

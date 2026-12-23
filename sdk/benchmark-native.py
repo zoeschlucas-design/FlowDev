@@ -15,10 +15,10 @@ bin_dir = Path("target/release").resolve()
 ext = ".exe" if os.name == "nt" else ""
 flow = bin_dir / ("flow" + ext)
 vm = bin_dir / ("flowvm" + ext)
-with tempfile.TemporaryDirectory() as tmp:
+def benchmark(tmp, source):
     base = Path(tmp)
     src, image, app = base/"loop.flow", base/"loop.flowb", base/("loop"+ext)
-    src.write_bytes(b"total is 0\nRepeat 100000 times\nAdd 1 to total\nEnd repeat\nSay total\n")
+    src.write_bytes(source)
     subprocess.run([flow, "build", src], check=True)
     subprocess.run([flow, "native", target, src, "-o", app], check=True)
     baseline=base/("baseline"+ext)
@@ -34,3 +34,19 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,times in samples.items():
         print(f"{name} median {median(times):.3f} ms")
     print("Native bytes",app.stat().st_size,"unoptimized",baseline.stat().st_size)
+
+for label, source in [
+    ("integer loop", b"total is 0\nRepeat 100000 times\nAdd 1 to total\nEnd repeat\nSay total\n"),
+    ("10000 function calls", b"""total is 0
+Repeat 10000 times
+Set total to result of advance with (total)
+End repeat
+Say total
+Define advance with x as whole number returning whole number
+Return x plus 10
+End definition
+"""),
+]:
+    print(label)
+    with tempfile.TemporaryDirectory() as tmp:
+        benchmark(tmp, source)

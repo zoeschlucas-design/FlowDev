@@ -58,7 +58,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Structured error handling | Planned | P1 | Failure values, propagation, cleanup and compatibility with existing runtime errors. |
 | Offline packages and dependency resolution | Tested | P1 | Linux FlowPkg local packages, portable restore and verification, exact snapshots, transitive resolution, locked replay and byte-identical rebuild. No imports or remote registry. |
 | Foreign functions and data exchange | Planned | P2 | ABI, ownership, encoding, schemas and explicit host permissions. |
-| Native compilation | In development | P2 | Windows PE and Linux ELF writers, checked x64 subset. Linux and Windows baseline standalone tests passed. See docs/NATIVE.md for exclusions. |
+| Native compilation | In development | P2 | Windows PE and Linux ELF writers, checked x64 subset including Whole and Boolean calls, procedures and recursion tested on Linux. Linux and Windows baseline standalone tests passed. See docs/NATIVE.md for exclusions. |
 | Self-hosted tools, compiler and runtime | Planned | P2 | Collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |
 
 ## Paradigms and systems

@@ -1,1 +1,1 @@
-Flow v0.1-dev | Compiler-verified breakpoints, FlowVM, offline SDK, VS Code tools and x86-64 preview.
+Flow v0.1-dev | Native x64 scalar functions and recursion, FlowVM, offline SDK and VS Code debugger.

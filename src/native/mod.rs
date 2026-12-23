@@ -1,5 +1,6 @@
 // Direct x86-64 backend for a closed, checked subset. No external assembler,
 // linker, interpreter or source file is required by the emitted program.
+mod calls;
 mod image;
 mod optimize;
 use super::*;
@@ -24,6 +25,9 @@ struct Emitter {
     vars: HashMap<String, i32>,
     loops: Vec<Loop>,
     slots: i32,
+    calls: Vec<(usize, String)>,
+    depth: i32,
+    in_definition: bool,
 }
 fn unsupported(p: Pos, what: &str) -> Error {
     p.err(
@@ -56,7 +60,12 @@ impl Emitter {
     }
     fn tick(&mut self) {
         self.emit(&[0x49, 0x83, 0xec, 1]); // sub r12,1
-        self.trap(0x82, 0)
+        self.trap(0x82, 0);
+        if self.in_definition {
+            self.emit(&[0x41, 0x81, 0xff]); // cmp r15d, 256 - local depth
+            self.word(256 - self.depth);
+            self.trap(0x8d, 6);
+        }
     }
     fn import(&mut self, index: usize) {
         let at = self.branch(&[0xff, 0x15]);
@@ -166,7 +175,7 @@ impl Emitter {
         Ok(-320 - 8 * self.slots)
     }
     fn expr(&mut self, e: &Expr) -> Res<()> {
-        if self.optimize && matches!(e.kind, Kind::Apply(..)) {
+        if self.optimize && !self.in_definition && matches!(e.kind, Kind::Apply(..)) {
             if let Some((value, cost)) = optimize::fold(e) {
                 self.emit(&[0x49, 0x81, 0xec]);
                 self.word(cost as i32);
@@ -177,6 +186,12 @@ impl Emitter {
             }
         }
         self.tick();
+        self.depth += 1;
+        let result = self.expr_body(e);
+        self.depth -= 1;
+        result
+    }
+    fn expr_body(&mut self, e: &Expr) -> Res<()> {
         if !matches!(e.ty, Some(Ty::Whole | Ty::Boolean)) {
             return Err(unsupported(e.p, "this expression type"));
         }
@@ -186,6 +201,7 @@ impl Emitter {
                 self.emit(&n.to_le_bytes())
             }
             Kind::Lit(Value::Boolean(b)) => self.emit(&[0xb8, *b as u8, 0, 0, 0]),
+            Kind::Call(n, args) => self.call(n, args)?,
             Kind::Read(n) => {
                 self.emit(&[0x48, 0x8b, 0x85]);
                 self.word(self.vars[n])
@@ -245,8 +261,10 @@ impl Emitter {
                     return Err(unsupported(e.p, "this concatenation"));
                 }
                 self.tick();
+                self.depth += 1;
                 self.tick();
                 self.expr(&xs[1])?;
+                self.depth -= 1;
                 self.integer(prefix)
             }
             _ => {
@@ -267,6 +285,7 @@ impl Emitter {
         Ok(())
     }
     fn block(&mut self, body: &Block) -> Res<()> {
+        self.depth += 1;
         for (p, stmt) in body {
             self.tick();
             match stmt {
@@ -282,6 +301,13 @@ impl Emitter {
                     };
                     self.emit(&[0x48, 0x89, 0x85]);
                     self.word(slot)
+                }
+                Stmt::Run(n, args) => self.call(n, args)?,
+                Stmt::Return(value) => {
+                    if let Some(e) = value {
+                        self.expr(e)?;
+                    }
+                    self.emit(&[0xc9, 0xc3]);
                 }
                 Stmt::Halt => self.exit(0),
                 Stmt::If(arms) => {
@@ -346,15 +372,13 @@ impl Emitter {
                 return Err(unsupported(*p, "images larger than 32 MiB"));
             }
         }
+        self.depth -= 1;
         Ok(())
     }
 }
 
 pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: bool) -> Res<Vec<u8>> {
     let program = program.into_program();
-    if let Some(n) = program.order.first() {
-        return Err(unsupported(program.defs[n].p, "definitions"));
-    }
     let mut m = Emitter {
         optimize,
         live: 0,
@@ -365,6 +389,9 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
         vars: HashMap::new(),
         loops: vec![],
         slots: 0,
+        calls: vec![],
+        depth: 0,
+        in_definition: false,
     };
     // Align and reserve 2048 bytes for slots, digits and the Win64 call area.
     m.emit(&[0x48, 0x83, 0xe4, 0xf0, 0x48, 0x89, 0xe5, 0x48, 0x81, 0xec]);
@@ -373,8 +400,12 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
     m.emit(&budget.to_le_bytes());
     m.emit(&[0x41, 0xbd]);
     m.word(4 * 1024 * 1024);
+    if !program.order.is_empty() {
+        m.emit(&[0x45, 0x31, 0xf6, 0x45, 0x31, 0xff]); // clear r14d and r15d
+    }
     m.block(&program.body)?;
     m.exit(0);
+    m.definitions(&program)?;
     let mut handlers = vec![];
     for msg in [
         "F3008 — Step budget exhausted",
@@ -382,11 +413,14 @@ pub fn compile(program: check::Typed, target: Target, budget: u64, optimize: boo
         "F3001 — Numeric overflow",
         "F3005 — Negative repeat count",
         "F3008 — Output unavailable",
+        "F3008 — Call limit of 64 reached",
+        "F3008 — Evaluation stack limit reached",
     ] {
         handlers.push(m.code.len());
         // Discard expression spills before calling the output/exit routines.
         m.emit(&[0x48, 0x8d, 0xa5]);
         m.word(-2048);
+        m.emit(&[0x48, 0x83, 0xe4, 0xf0]);
         m.line(&format!("Flow error {msg}"), true);
         m.exit(1);
     }

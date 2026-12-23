@@ -20,8 +20,8 @@ pub(super) fn fold(e: &Expr) -> Option<(i64, u32)> {
     }
 }
 
-// No calls are emitted inside supported scalar expressions. R9–R11 are
-// available until a complete expression has produced its result in RAX.
+// Flow calls preserve live R9–R11 temporaries around argument evaluation
+// and execution of the callee. RAX receives the result.
 impl Emitter {
     pub(super) fn save_left(&mut self) {
         if self.optimize && self.live < 3 {

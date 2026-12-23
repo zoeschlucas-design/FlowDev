@@ -135,3 +135,39 @@ fn standalone_execution() {
         compare("Repeat two times\nSay 1 plus 2\nEnd repeat", &n.to_string())
     }
 }
+
+const FACTORIAL: &str = include_str!("../examples/factorial.flow");
+
+#[test]
+fn cross_build_recursive_calls() {
+    let dir = Temp::new();
+    let source = dir.0.join("recursive.flow");
+    fs::write(&source, FACTORIAL).unwrap();
+    for target in ["windows-x64", "linux-x64"] {
+        assert!(build(target, &source, &dir.0.join(target), "1000")
+            .status
+            .success());
+    }
+}
+
+#[test]
+#[cfg(all(
+    target_arch = "x86_64",
+    any(target_os = "linux", target_os = "windows")
+))]
+fn standalone_calls() {
+    for src in [
+        FACTORIAL,
+        "Run recurse\nDefine recurse\nRun recurse\nEnd definition",
+        "Say true or result of bad\nDefine bad returning boolean\nSay 9\nReturn false\nEnd definition",
+        "x is 77\nRun report with x\nSay x\nDefine report with x as whole number\nIncrement x by 1\nSay x\nReturn\nSay 42\nEnd definition",
+        "Say 1 plus (2 plus (3 plus (4 plus result of difference with (13, 8))))\nDefine difference with x as whole number and y as whole number returning whole number\nSay x\nSay y\nReturn x minus y\nEnd definition",
+        "Say result of invert with (false)\nDefine invert with flag as boolean returning boolean\nReturn not flag\nEnd definition",
+        "Say result of recurse\nDefine recurse returning whole number\nReturn 1 plus (2 plus (3 plus result of recurse))\nEnd definition",
+        "Say result of square with (result of square with (3))\nDefine square with x as whole number returning whole number\nReturn x times x\nEnd definition",
+        "Say result of boom\nDefine boom returning whole number\nReturn 9223372036854775807 plus 1\nEnd definition",
+    ] {compare(src,"10000");}
+    for n in 0..15 {
+        compare("Say 10 plus result of twice with (2)\nDefine twice with x as whole number returning whole number\nSay x\nReturn x plus x\nEnd definition",&n.to_string());
+    }
+}
