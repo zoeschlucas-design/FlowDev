@@ -7,6 +7,7 @@ mod lexer;
 mod native;
 mod parallel;
 mod parser;
+mod repl;
 mod runtime;
 mod tasks;
 mod value;
@@ -27,6 +28,53 @@ fn compile_profile(source: &str, collections: bool) -> Res<check::Typed> {
     let lines = lexer::lex(source)?;
     check::analyze(parser::parse(lines, collections)?)
 }
+const HELP: &str = "Flow — an English-first programming language
+
+Usage:
+  flow [run] FILE [--budget N] [--collections]   Run a .flow source or .flowb image
+  flow check FILE [--collections]               Check a program without running it
+  flow repl [--budget N] [--collections]        Start an interactive session
+  flow format FILE [--collections]              Print a formatted copy of a source
+  flow debug FILE [--budget N] [--collections]  Debug a source with breakpoints
+  flow build FILE [-o OUT.flowb] [--collections] Compile a source to a FlowB image
+  flow disassemble FILE.flowb                   List the instructions of an image
+  flow native windows-x64|linux-x64 FILE -o OUT [--collections] [--no-opt]
+                                                Build a standalone executable
+  flow wasm FILE -o OUT.wasm [--collections]    Build a WebAssembly module
+  flow compose APP.flow LIB.flow [...] -o NEW.flow [--collections]
+                                                Combine checked source libraries
+  flow specialize FILE.flowtemplate NAME=TYPE [...] -o NEW.flow [--collections]
+                                                Specialize a generic template
+  flow parallel FILE --jobs N [--budget N] [--collections]
+                                                Run independent input records in parallel
+  flow tasks PLAN.flowtasks --jobs N [--read NAME=PATH] [--create NAME=PATH]
+                                                Run an asynchronous task plan
+  flow --version, flow -V                       Print the version
+  flow --help, flow -h, flow help               Show this help
+
+Options:
+  --budget N       Set the step budget (default 1000000)
+  --collections    Enable the opt-in collections profile (typed lists)
+
+Successful commands exit with zero. Errors go to stderr and program output to stdout.
+";
+const VM_HELP: &str = "FlowVM — runs compiled FlowB images
+
+Usage:
+  flowvm FILE.flowb [--budget N] [--collections]  Run a FlowB image
+  flowvm check FILE.flowb                       Verify an image without running it
+  flowvm disassemble FILE.flowb                 List the instructions of an image
+  flowvm parallel FILE.flowb --jobs N [--budget N]
+                                                Run independent input records in parallel
+  flowvm tasks PLAN.flowtasks --jobs N [--read NAME=PATH] [--create NAME=PATH]
+                                                Run an asynchronous task plan
+  flowvm --version, flowvm -V                   Print the version
+  flowvm --help, flowvm -h, flowvm help         Show this help
+
+Options:
+  --budget N       Set the step budget (default 1000000)
+
+";
 pub fn cli(runtime_only: bool) -> Result<(), String> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
     let collections = if let Some(i) = args.iter().position(|s| s == "--collections") {
@@ -104,6 +152,24 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     if args.first().is_some_and(|s| s == "tasks") && args.len() > 1 {
         return tasks::run(&args[1..], collections, budget);
     }
+    if args
+        .first()
+        .is_some_and(|a| matches!(a.as_str(), "--help" | "-h" | "help"))
+    {
+        print!("{}", if runtime_only { VM_HELP } else { HELP });
+        return Ok(());
+    }
+    if args.len() == 1 && (args[0] == "--version" || args[0] == "-V") {
+        println!(
+            "{} {}",
+            if runtime_only { "FlowVM" } else { "Flow" },
+            env!("CARGO_PKG_VERSION")
+        );
+        return Ok(());
+    }
+    if !runtime_only && args.first().is_some_and(|a| a == "repl") && args.len() == 1 {
+        return repl::run(collections, budget);
+    }
     let jobs = if args.first().is_some_and(|x| x == "parallel") && args.len() > 1 {
         let [_, _, flag, n] = args.as_slice() else {
             return Err(parallel::USAGE.into());
@@ -147,8 +213,8 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     let list = args.first().is_some_and(|x| x == "disassemble");
     let mut output = None;
     let (path, check) = match &args[..] {
-        [_,src,_,_] if jobs.is_some()=>(src,false),
-        [_,_,src,_,_] if native.is_some()=>(src,false),
+        [_, src, _, _] if jobs.is_some() => (src, false),
+        [_, _, src, _, _] if native.is_some() => (src, false),
         [a] if a == "--version" => {
             println!(
                 "{} {}",
@@ -157,13 +223,29 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             );
             return Ok(());
         }
-        [_,src,flag,dest] if wasm && flag=="-o"=>{output=Some(dest);(src,false)},
-        [_,src,flag,dest] if build && flag=="-o"=>{output=Some(dest);(src,false)},
-        [_,path] if build||list => (path,false),
+        [_, src, flag, dest] if wasm && flag == "-o" => {
+            output = Some(dest);
+            (src, false)
+        }
+        [_, src, flag, dest] if build && flag == "-o" => {
+            output = Some(dest);
+            (src, false)
+        }
+        [_, path] if build || list => (path, false),
         [a] if a != "run" && a != "check" => (a, false),
-        [_,b] if format || debug =>(b,false),
+        [_, b] if format || debug => (b, false),
         [a, b] if a == "check" || a == "run" => (b, a == "check"),
-        _ => return Err("Usage: flow [run|check|format|debug|disassemble] FILE [--budget N], flow build FILE [-o OUT.flowb], flow wasm FILE -o OUT.wasm, or flow --version".into()),
+        _ if args.is_empty() && !runtime_only => {
+            eprint!("{HELP}");
+            std::process::exit(1)
+        }
+        _ => {
+            return Err(if runtime_only {
+                "Usage: flowvm FILE.flowb [--budget N], flowvm parallel FILE.flowb --jobs N, flowvm tasks PLAN.flowtasks --jobs N, flowvm --help".into()
+            } else {
+                "Usage: flow [COMMAND] ...; run flow --help for every command and flag".into()
+            })
+        }
     };
     if list || path.ends_with(".flowb") {
         if build || format || debug || wasm {

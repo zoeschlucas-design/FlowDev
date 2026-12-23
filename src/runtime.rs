@@ -1,14 +1,14 @@
 mod debug;
 use super::*;
 use std::io::{BufRead, Read};
-type Frame = HashMap<String, Value>;
+pub(super) type Frame = HashMap<String, Value>;
 enum Signal {
     Next,
     Break,
     Continue,
     Return(Value),
 }
-enum Stop {
+pub(super) enum Stop {
     Halt,
     Fault(Error),
 }
@@ -18,7 +18,7 @@ impl From<Error> for Stop {
     }
 }
 type Run<T> = Result<T, Stop>;
-struct Vm<'a> {
+pub(super) struct Vm<'a> {
     defs: &'a HashMap<String, Def>,
     input: &'a mut dyn BufRead,
     output: &'a mut dyn Write,
@@ -192,13 +192,13 @@ impl Vm<'_> {
         debug_assert_eq!(Some(v.ty()), e.ty);
         Ok(v)
     }
-    fn block(&mut self, body: &Block, env: &mut Frame) -> Run<Signal> {
+    fn block(&mut self, body: &[(Pos, Stmt)], env: &mut Frame) -> Run<Signal> {
         self.depth += 1;
         let s = self.execute(body, env)?;
         self.depth -= 1;
         Ok(s)
     }
-    fn execute(&mut self, body: &Block, env: &mut Frame) -> Run<Signal> {
+    fn execute(&mut self, body: &[(Pos, Stmt)], env: &mut Frame) -> Run<Signal> {
         for (p, s) in body {
             if let Some(debug) = &mut self.debug {
                 debug.before(*p, env, self.input)?
@@ -327,5 +327,89 @@ pub(super) fn run_program(
     match vm.block(&program.body, &mut Frame::new()) {
         Err(Stop::Fault(e)) => Err(e),
         _ => Ok(()),
+    }
+}
+
+// An interactive session keeps one checked program, its top-level frame and
+// its resource counters between entries. Each entry runs only the statements
+// added since the previous successful entry.
+#[derive(Default)]
+pub(crate) struct Session {
+    env: Frame,
+    executed: usize,
+    steps: Option<u64>,
+    text_left: Option<usize>,
+    elements_left: Option<usize>,
+    output_left: Option<usize>,
+}
+impl Session {
+    /// Runs the top-level statements from `executed` onward. Returns Ok(true)
+    /// when the program halted. The frame is restored if the entry fails.
+    pub(crate) fn run(
+        &mut self,
+        program: &Program,
+        budget: u64,
+        input: &mut dyn BufRead,
+        output: &mut dyn Write,
+    ) -> Res<bool> {
+        let mut vm = Vm {
+            cancelled: None,
+            debug: None,
+            defs: &program.defs,
+            input,
+            output,
+            steps: self.steps.unwrap_or(budget),
+            calls: 0,
+            depth: 0,
+            elements_left: self.elements_left.unwrap_or(1_000_000),
+            text_left: self.text_left.unwrap_or(64 * 1048576),
+            output_left: self.output_left.unwrap_or(4 * 1048576),
+        };
+        let saved = self.env.clone();
+        let start = self.executed.min(program.body.len());
+        let result = vm.block(&program.body[start..], &mut self.env);
+        // Steps, text, list and output allowances accumulate across entries.
+        self.steps = Some(vm.steps);
+        self.text_left = Some(vm.text_left);
+        self.elements_left = Some(vm.elements_left);
+        self.output_left = Some(vm.output_left);
+        match result {
+            Ok(_) => {
+                self.executed = program.body.len();
+                Ok(false)
+            }
+            Err(Stop::Halt) => Ok(true),
+            Err(Stop::Fault(e)) => {
+                self.env = saved;
+                Err(e)
+            }
+        }
+    }
+    /// Lists top-level variables in name order for `:vars`.
+    pub(crate) fn variables(&self) -> Vec<String> {
+        let mut names: Vec<_> = self.env.keys().collect();
+        names.sort_unstable();
+        names
+            .into_iter()
+            .map(|name| {
+                let value = &self.env[name];
+                let shown = match value {
+                    Value::Text(s) => format!("{s:?}"),
+                    Value::List(_, items) => format!(
+                        "[{}]",
+                        items
+                            .iter()
+                            .map(|v| match v {
+                                Value::Text(s) => format!("{s:?}"),
+                                _ => v.display(),
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ),
+                    _ => value.display(),
+                };
+                format!("{name} = {shown}")
+            })
+            .collect()
     }
 }

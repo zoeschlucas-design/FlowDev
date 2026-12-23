@@ -17,17 +17,23 @@ Say "Your balance is " followed by account balance
 
 ## Run Flow
 
-The development compiler uses stable Rust and the standard library. Build from the repository root with Cargo. No third-party crates are required.
+The compiler uses stable Rust and the standard library. Build from the repository root with Cargo. No third-party crates are required.
 
 ```sh
 cargo build --release --locked
 ./target/release/flow --version
+./target/release/flow --help
+./target/release/flow repl
 ./target/release/flow check examples/functions.flow
 ./target/release/flow run examples/hello.flow
 ./target/release/flow examples/balance.flow
 ```
 
-Use `cargo install --path . --locked` to install the command in Cargo's bin directory. Check validates the entire program without running it. Successful commands exit with zero. Errors go to stderr. Program output goes to stdout.
+Use `cargo install --path . --locked` to install the command in Cargo's bin directory. Check validates the entire program without running it. Successful commands exit with zero. Errors go to stderr. Program output goes to stdout. `flow --help`, `-h` or `help` lists every command and flag, including `format`, `debug`, `build`, `disassemble`, `native`, `wasm`, `compose`, `specialize`, `parallel`, `tasks` and `repl`. `flow --version` or `-V` prints the version.
+
+### Interactive REPL
+
+`flow repl` reads statements from the terminal or a pipe and keeps definitions and variables between entries. Blocks such as `If`, `Repeat`, `While` and `Define` can span several lines and run once their closing marker arrives. A failed entry reports its diagnostic and changes nothing. `:help` lists commands, `:vars` (or `:state`) shows variables, `:clear` starts over, and `:quit`, `:exit` or end of input leaves. Add `--collections` for typed lists and `--budget N` for a step budget shared by the whole session. Prompts appear only when input is a terminal.
 
 ## How compilation works
 

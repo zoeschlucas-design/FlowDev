@@ -50,7 +50,7 @@ else:
 files = sorted(p for p in stage.rglob("*") if p.is_file())
 manifest = stage / "SHA256SUMS"
 manifest.write_text("".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.relative_to(stage).as_posix()+"\n" for p in files), encoding="utf8")
-bundle = out / ("Flow-0.1-dev-" + target + ".zip")
+bundle = out / ("Flow-0.1.0-" + target + ".zip")
 with ZipFile(bundle, "w", ZIP_DEFLATED) as archive:
     for item in files + [manifest]:
         archive.write(item, item.relative_to(stage.parent))

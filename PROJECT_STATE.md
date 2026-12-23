@@ -1,4 +1,4 @@
-# Flow 0.1.0-dev
+# Flow 0.1.0
 
 ## Verified milestone
 
@@ -178,3 +178,17 @@ src/tasks/flow_io.rs and src/tasks.rs implement two host actions. FlowIO.read an
 Added the report plan, sample amounts and report program in stdlib/tasks. Updated both READMEs, advanced integration tests, benchmark, SDK verification, NSIS cleanup, capability matrix and pending repository description. Linux x64 passed strict Clippy, formatting, 106 tests per debug and release profile, 33 Wasm parity cases, five editor tests and extracted SDK checks including successful report creation, refusal of missing grants and overwrite rejection. Seven checked release report runs took a median of 4.782 ms including process startup and file creation. The invoice plan took 4.237 ms. Core benchmark medians were 18.759 ms compilation of 10,001 statements and 15.300 ms for 100,000 increments, with a process high-water mark of 16,336 KiB. FlowB encode/load/run measured 1.498/8.143/14.758 ms and 100,000 list appends took 7.725 ms.
 
 Verify Windows and macOS host behavior independently. The GitHub integration previously returned HTTP 403 for description writes. No releases published. Next prioritize cross-host SDK installation and interoperability, preserving the module hold and FlowB 0.1 layouts.
+
+## v0.1.0 release · CLI help, REPL, diagnostic audit and stress tests
+
+The compiler version is 0.1.0 in Cargo.toml and Cargo.lock, and the SDK archive is named Flow-0.1.0-<target>.zip. `flow --help`, `-h` and `help` print every command (`run`, `check`, `repl`, `format`, `debug`, `build`, `disassemble`, `native`, `wasm`, `compose`, `specialize`, `parallel`, `tasks`) and the `--budget`, `--collections`, `--version`, `-V` and help flags, then exit zero. `-V` prints the version. FlowVM accepts the same help and version flags. Running `flow` with no arguments prints the help on stderr and exits 1. Previously these words were opened as file names.
+
+src/repl.rs adds `flow repl`. Each entry is appended to the session source and checked by the ordinary lexer, parser and checker, so results match file execution. Only the new top-level statements run, using the saved frame in src/runtime.rs. Definitions and variables persist. A failed entry is discarded and its frame restored. An entry whose missing closing marker is at the end of input continues on the next line. `:help`, `:vars`, `:state`, `:clear`, `:quit` and `:exit` are supported, and end of input leaves with status zero. `--collections` and `--budget` apply; the step, text, list and output allowances accumulate across the session. Prompts go to stderr only for terminal input.
+
+tests/release.rs adds four release-gate tests: help and version flags; REPL state, definitions, multi-line blocks, Ask, errors, Halt, clear, collections and the shared budget; exact diagnostic codes and line/column locations for F1001–F1004, F2001–F2004, F3001, F3002, F3004–F3007 and F4001; and stress cases covering a 60,000-statement program, more than 250,000 tokens, source over 8 MiB, 200 nested blocks, 500 nested parentheses, overlong lines, endless loops, recursion past 64 calls, text doubling, list growth, output over 4 MiB and a 2,000-entry REPL session. Each stress case ends in success or a bounded F3008/limit diagnostic without a panic.
+
+Licensing: README.md records that distribution licensing remains with Lucas, so no LICENSE file was added.
+
+CI: the cancelled macOS jobs on recent runs never started. GitHub reported "The job was not acquired by Runner of type hosted even after multiple attempts" with a macOS arm64 capacity notice, so no workflow timeout or cache change would fix it. The workflow is unchanged.
+
+Linux x64, Rust 1.100.1: formatting, strict Clippy, debug and release tests, 33 Wasm parity cases, five editor tests, SDK verification and all five examples passed. See the release commit for counts. Modules remain held for Lucas's review of docs/MODULES-PROPOSAL.md.
