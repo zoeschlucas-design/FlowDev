@@ -17,7 +17,7 @@ impl Bindings {
         self.uses
             .borrow_mut()
             .push((t.p, t.raw.len(), param.spelling));
-        Some(param.ty)
+        Some(param.ty.clone())
     }
     fn add(&mut self, s: &str) -> Result<(), String> {
         let (name, value) = s.split_once('=').ok_or_else(usage)?;

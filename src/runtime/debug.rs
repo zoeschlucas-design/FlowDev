@@ -51,6 +51,18 @@ impl Debugger {
                         }
                     }
                     Stmt::Loop(_, _, body) => collect(body, lines),
+                    Stmt::Match(_, arms, otherwise) => {
+                        for (_, body) in arms {
+                            collect(body, lines);
+                        }
+                        if let Some(body) = otherwise {
+                            collect(body, lines);
+                        }
+                    }
+                    Stmt::Try(try_body, _, catch_body) => {
+                        collect(try_body, lines);
+                        collect(catch_body, lines);
+                    }
                     _ => {}
                 }
             }

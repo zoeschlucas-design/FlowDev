@@ -19,7 +19,7 @@ enum Action {
     Execute {
         file: String,
         source: String,
-        program: Program,
+        program: Box<Program>,
     },
     Read(PathBuf),
     Create(PathBuf),
@@ -161,7 +161,7 @@ fn load_program(
     Ok(Action::Execute {
         file,
         source,
-        program,
+        program: Box::new(program),
     })
 }
 impl Task {
