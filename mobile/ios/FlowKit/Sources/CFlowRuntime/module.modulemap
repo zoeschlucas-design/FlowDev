@@ -1,0 +1,5 @@
+module CFlowRuntime [system] {
+    header "flow_runtime.h"
+    link "flow"
+    export *
+}

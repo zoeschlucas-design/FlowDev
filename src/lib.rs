@@ -7,6 +7,7 @@ mod editor;
 pub mod ffi;
 mod lexer;
 pub mod lowlevel;
+pub mod mobile_ffi;
 mod modules;
 mod native;
 mod parallel;
