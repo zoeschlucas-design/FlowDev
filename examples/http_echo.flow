@@ -1,0 +1,32 @@
+Define serve echo with server id as whole number returning text
+    Set req id to result of http accept with (server id, 5000)
+    Set req json to result of http request info with (req id)
+    Set method to json field "method" of req json
+    Set path to json field "path" of req json
+    Set body to json field "body" of req json
+    Set msg to json field "message" of body
+    Set reply to "{\"echo\":\"" followed by msg followed by "\",\"method\":\"" followed by method followed by "\",\"path\":\"" followed by path followed by "\"}"
+    Run http respond with req id, 200, "application/json; charset=utf-8", reply
+    Return "served"
+End definition
+
+Set server to result of http listen with ("127.0.0.1:0")
+Set port to result of http server port with (server)
+Set port label to format json port
+Set server arg to format json server
+
+Set server task to spawn task "serve echo" with server arg
+Set url to "http://127.0.0.1:" followed by port label followed by "/api/echo"
+Set payload to "{\"message\":\"hello from flow\"}"
+
+Set response to http post url with payload
+Set status to json field "status" of response
+Set resp body to json field "body" of response
+Set echoed to json field "echo" of resp body
+
+Set task status to join task server task
+Run http close with server
+
+Say "HTTP status: " followed by status
+Say "Echoed message: " followed by echoed
+Say "Server task: " followed by task status

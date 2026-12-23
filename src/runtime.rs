@@ -2,7 +2,10 @@ mod debug;
 use super::*;
 use std::collections::BTreeMap;
 use std::io::{BufRead, Read};
-use std::sync::Arc;
+use std::net::TcpStream;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 pub(super) type Frame = HashMap<String, Value>;
 
@@ -43,9 +46,40 @@ impl Stop {
 
 type Run<T> = Result<T, Stop>;
 
+struct SharedProgram {
+    defs: HashMap<String, Def>,
+    records: HashMap<String, RecordDef>,
+}
+
+struct RuntimeState {
+    capabilities: net_http::Capabilities,
+    next_id: AtomicI64,
+    channels: Mutex<HashMap<i64, concurrency::Channel<String>>>,
+    http_servers: Mutex<HashMap<i64, Arc<net_http::HttpServer>>>,
+    http_requests: Mutex<HashMap<i64, (net_http::HttpRequest, TcpStream)>>,
+    tasks: Mutex<HashMap<i64, concurrency::TaskHandle<Result<String, String>>>>,
+}
+
+impl RuntimeState {
+    fn new(capabilities: net_http::Capabilities) -> Self {
+        Self {
+            capabilities,
+            next_id: AtomicI64::new(1),
+            channels: Mutex::new(HashMap::new()),
+            http_servers: Mutex::new(HashMap::new()),
+            http_requests: Mutex::new(HashMap::new()),
+            tasks: Mutex::new(HashMap::new()),
+        }
+    }
+    fn alloc_id(&self) -> i64 {
+        self.next_id.fetch_add(1, Ordering::Relaxed)
+    }
+}
+
 pub(super) struct Vm<'a> {
     defs: &'a HashMap<String, Def>,
     records: &'a HashMap<String, RecordDef>,
+    state: Arc<RuntimeState>,
     input: &'a mut dyn BufRead,
     output: &'a mut dyn Write,
     debug: Option<debug::Debugger>,
@@ -145,6 +179,9 @@ impl Vm<'_> {
         if self.calls >= 64 {
             return Err(p.err(3008, "Call limit of 64 reached").into());
         }
+        if !self.defs.contains_key(n) {
+            return self.call_builtin(p, n, args, env);
+        }
         let d = &self.defs[n];
         let mut local = Frame::new();
         for ((name, ty), arg) in d.params.iter().zip(args) {
@@ -163,6 +200,453 @@ impl Vm<'_> {
         match (signal, &d.result) {
             (Signal::Return(v), Some(t)) => Ok(v.widen(t, p)?),
             _ => Ok(Value::Nothing),
+        }
+    }
+    fn raise_err(p: Pos, code: &str, message: impl Into<String>) -> Stop {
+        Stop::Raised {
+            pos: p,
+            code: Arc::from(code),
+            message: Arc::from(message.into()),
+        }
+    }
+    fn require_net_cap(&self, p: Pos) -> Run<()> {
+        if self.state.capabilities.net {
+            Ok(())
+        } else {
+            Err(p
+                .err(5001, "Network capability denied (pass --net to enable)")
+                .into())
+        }
+    }
+    fn require_concurrency_cap(&self, p: Pos) -> Run<()> {
+        if self.state.capabilities.concurrency {
+            Ok(())
+        } else {
+            Err(p
+                .err(
+                    5002,
+                    "Concurrency capability denied (pass --concurrency to enable)",
+                )
+                .into())
+        }
+    }
+    fn eval_text_arg(&mut self, arg: &Expr, env: &Frame) -> Run<String> {
+        match self.eval(arg, env)? {
+            Value::Text(s) => Ok(s.to_string()),
+            other => Ok(other.display()),
+        }
+    }
+    fn eval_whole_arg(&mut self, arg: &Expr, env: &Frame) -> Run<i64> {
+        match self.eval(arg, env)? {
+            Value::Whole(n) => Ok(n),
+            _ => unreachable!(),
+        }
+    }
+    fn response_to_json(resp: &net_http::HttpResponse) -> String {
+        let mut hdrs = BTreeMap::new();
+        for (k, v) in &resp.headers {
+            hdrs.insert(k.clone(), json::JsonValue::String(v.clone()));
+        }
+        let mut obj = BTreeMap::new();
+        obj.insert(
+            "status".to_string(),
+            json::JsonValue::Number(resp.status as f64),
+        );
+        obj.insert("headers".to_string(), json::JsonValue::Object(hdrs));
+        obj.insert(
+            "body".to_string(),
+            json::JsonValue::String(resp.body_text()),
+        );
+        json::format_json(&json::JsonValue::Object(obj))
+    }
+    fn request_to_json(req: &net_http::HttpRequest) -> String {
+        let mut hdrs = BTreeMap::new();
+        for (k, v) in &req.headers {
+            hdrs.insert(k.clone(), json::JsonValue::String(v.clone()));
+        }
+        let mut obj = BTreeMap::new();
+        obj.insert(
+            "method".to_string(),
+            json::JsonValue::String(req.method.clone()),
+        );
+        obj.insert(
+            "path".to_string(),
+            json::JsonValue::String(req.path.clone()),
+        );
+        obj.insert(
+            "query".to_string(),
+            json::JsonValue::String(req.query.clone()),
+        );
+        obj.insert("headers".to_string(), json::JsonValue::Object(hdrs));
+        obj.insert("body".to_string(), json::JsonValue::String(req.body_text()));
+        json::format_json(&json::JsonValue::Object(obj))
+    }
+    fn call_builtin(&mut self, p: Pos, n: &str, args: &[Expr], env: &Frame) -> Run<Value> {
+        match n {
+            "json parse" => {
+                let raw = self.eval_text_arg(&args[0], env)?;
+                let parsed = json::parse_json(&raw)
+                    .map_err(|e| Self::raise_err(p, "JSON_ERROR", e.to_string()))?;
+                let out = json::format_json(&parsed);
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "json format" => {
+                let val = self.eval(&args[0], env)?;
+                let jv =
+                    json::value_to_json(&val).map_err(|e| Self::raise_err(p, "JSON_ERROR", e))?;
+                let out = json::format_json(&jv);
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "json get" => {
+                let raw = self.eval_text_arg(&args[0], env)?;
+                let path = self.eval_text_arg(&args[1], env)?;
+                let out = json::json_get_str(&raw, &path)
+                    .map_err(|e| Self::raise_err(p, "JSON_ERROR", e.to_string()))?;
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "json valid" => {
+                let raw = self.eval_text_arg(&args[0], env)?;
+                Ok(Value::Boolean(json::parse_json(&raw).is_ok()))
+            }
+            "http get" => {
+                self.require_net_cap(p)?;
+                let url = self.eval_text_arg(&args[0], env)?;
+                let client = net_http::HttpClient::new(self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let resp = client
+                    .get(&url)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let body = resp.body_text();
+                self.charge_text(p, body.len())?;
+                Ok(Value::Text(Arc::from(body)))
+            }
+            "http get status" => {
+                self.require_net_cap(p)?;
+                let url = self.eval_text_arg(&args[0], env)?;
+                let client = net_http::HttpClient::new(self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let resp = client
+                    .get(&url)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                Ok(Value::Whole(resp.status as i64))
+            }
+            "http post" => {
+                self.require_net_cap(p)?;
+                let url = self.eval_text_arg(&args[0], env)?;
+                let body = self.eval_text_arg(&args[1], env)?;
+                let trimmed = body.trim_start();
+                let ct = if trimmed.starts_with('{') || trimmed.starts_with('[') {
+                    "application/json; charset=utf-8"
+                } else {
+                    "text/plain; charset=utf-8"
+                };
+                let client = net_http::HttpClient::new(self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let resp = client
+                    .post(&url, body.as_bytes(), ct)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let out = Self::response_to_json(&resp);
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "http request" => {
+                self.require_net_cap(p)?;
+                let method = self.eval_text_arg(&args[0], env)?;
+                let url = self.eval_text_arg(&args[1], env)?;
+                let body = self.eval_text_arg(&args[2], env)?;
+                let mut headers = BTreeMap::new();
+                if !body.is_empty() {
+                    let trimmed = body.trim_start();
+                    let ct = if trimmed.starts_with('{') || trimmed.starts_with('[') {
+                        "application/json; charset=utf-8"
+                    } else {
+                        "text/plain; charset=utf-8"
+                    };
+                    headers.insert("content-type".to_string(), ct.to_string());
+                }
+                let client = net_http::HttpClient::new(self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let resp = client
+                    .request(&method, &url, &headers, body.as_bytes())
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let out = Self::response_to_json(&resp);
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "http listen" => {
+                self.require_net_cap(p)?;
+                let addr = self.eval_text_arg(&args[0], env)?;
+                let server = net_http::HttpServer::bind(&addr, self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let id = self.state.alloc_id();
+                self.state
+                    .http_servers
+                    .lock()
+                    .unwrap()
+                    .insert(id, Arc::new(server));
+                Ok(Value::Whole(id))
+            }
+            "http server port" => {
+                self.require_net_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let server = self
+                    .state
+                    .http_servers
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Self::raise_err(p, "NET_ERROR", format!("Unknown HTTP server handle {id}"))
+                    })?;
+                let port = server
+                    .port()
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                Ok(Value::Whole(port as i64))
+            }
+            "http accept" => {
+                self.require_net_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let timeout_ms = self.eval_whole_arg(&args[1], env)?;
+                let server = self
+                    .state
+                    .http_servers
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Self::raise_err(p, "NET_ERROR", format!("Unknown HTTP server handle {id}"))
+                    })?;
+                let timeout = if timeout_ms > 0 {
+                    Some(Duration::from_millis(timeout_ms as u64))
+                } else {
+                    Some(Duration::from_secs(5))
+                };
+                let (req, stream) = server
+                    .accept_raw(timeout)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                let req_id = self.state.alloc_id();
+                self.state
+                    .http_requests
+                    .lock()
+                    .unwrap()
+                    .insert(req_id, (req, stream));
+                Ok(Value::Whole(req_id))
+            }
+            "http request info" => {
+                self.require_net_cap(p)?;
+                let req_id = self.eval_whole_arg(&args[0], env)?;
+                let guard = self.state.http_requests.lock().unwrap();
+                let (req, _) = guard.get(&req_id).ok_or_else(|| {
+                    Self::raise_err(
+                        p,
+                        "NET_ERROR",
+                        format!("Unknown HTTP request handle {req_id}"),
+                    )
+                })?;
+                let out = Self::request_to_json(req);
+                drop(guard);
+                self.charge_text(p, out.len())?;
+                Ok(Value::Text(Arc::from(out)))
+            }
+            "http respond" => {
+                self.require_net_cap(p)?;
+                let req_id = self.eval_whole_arg(&args[0], env)?;
+                let status = self.eval_whole_arg(&args[1], env)?;
+                let content_type = self.eval_text_arg(&args[2], env)?;
+                let body = self.eval_text_arg(&args[3], env)?;
+                let (_, mut stream) = self
+                    .state
+                    .http_requests
+                    .lock()
+                    .unwrap()
+                    .remove(&req_id)
+                    .ok_or_else(|| {
+                        Self::raise_err(
+                            p,
+                            "NET_ERROR",
+                            format!("Unknown HTTP request handle {req_id}"),
+                        )
+                    })?;
+                let code = u16::try_from(status).unwrap_or(500);
+                let resp = net_http::HttpResponse::new(code, &content_type, body.into_bytes());
+                net_http::HttpServer::write_response(&mut stream, &resp)
+                    .map_err(|e| Self::raise_err(p, "NET_ERROR", e.to_string()))?;
+                Ok(Value::Nothing)
+            }
+            "http close" => {
+                self.require_net_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                self.state.http_servers.lock().unwrap().remove(&id);
+                Ok(Value::Nothing)
+            }
+            "channel new" => {
+                self.require_concurrency_cap(p)?;
+                let ch = concurrency::Channel::new(self.state.capabilities)
+                    .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?;
+                let id = self.state.alloc_id();
+                self.state.channels.lock().unwrap().insert(id, ch);
+                Ok(Value::Whole(id))
+            }
+            "channel send" => {
+                self.require_concurrency_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let msg = self.eval_text_arg(&args[1], env)?;
+                let ch = self
+                    .state
+                    .channels
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Self::raise_err(
+                            p,
+                            "CONCURRENCY_ERROR",
+                            format!("Unknown channel handle {id}"),
+                        )
+                    })?;
+                ch.send(msg)
+                    .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?;
+                Ok(Value::Nothing)
+            }
+            "channel recv" => {
+                self.require_concurrency_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let timeout_ms = self.eval_whole_arg(&args[1], env)?;
+                let ch = self
+                    .state
+                    .channels
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Self::raise_err(
+                            p,
+                            "CONCURRENCY_ERROR",
+                            format!("Unknown channel handle {id}"),
+                        )
+                    })?;
+                let timeout = Duration::from_millis(timeout_ms.max(1) as u64);
+                let msg = ch
+                    .recv(timeout)
+                    .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?;
+                self.charge_text(p, msg.len())?;
+                Ok(Value::Text(Arc::from(msg)))
+            }
+            "channel try recv" => {
+                self.require_concurrency_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let ch = self
+                    .state
+                    .channels
+                    .lock()
+                    .unwrap()
+                    .get(&id)
+                    .cloned()
+                    .ok_or_else(|| {
+                        Self::raise_err(
+                            p,
+                            "CONCURRENCY_ERROR",
+                            format!("Unknown channel handle {id}"),
+                        )
+                    })?;
+                let msg = ch
+                    .try_recv()
+                    .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?
+                    .unwrap_or_default();
+                self.charge_text(p, msg.len())?;
+                Ok(Value::Text(Arc::from(msg)))
+            }
+            "task spawn" => {
+                self.require_concurrency_cap(p)?;
+                let fn_name = self.eval_text_arg(&args[0], env)?;
+                let arg_text = self.eval_text_arg(&args[1], env)?;
+                let key = fn_name.to_ascii_lowercase();
+                if !self.defs.contains_key(&key) {
+                    return Err(Self::raise_err(
+                        p,
+                        "CONCURRENCY_ERROR",
+                        format!("Unknown Flow task definition '{fn_name}'"),
+                    ));
+                }
+                let shared = Arc::new(SharedProgram {
+                    defs: self.defs.clone(),
+                    records: self.records.clone(),
+                });
+                let state = Arc::clone(&self.state);
+                let budget = self.steps.max(100_000);
+                let handle = concurrency::spawn_task(self.state.capabilities, move || {
+                    let mut empty_in = std::io::empty();
+                    let mut sink_out = Vec::<u8>::new();
+                    let mut child_vm = Vm {
+                        defs: &shared.defs,
+                        records: &shared.records,
+                        state,
+                        input: &mut empty_in,
+                        output: &mut sink_out,
+                        debug: None,
+                        cancelled: None,
+                        steps: budget,
+                        calls: 0,
+                        depth: 0,
+                        elements_left: 1_000_000,
+                        text_left: 64 * 1048576,
+                        output_left: 4 * 1048576,
+                    };
+                    let d = &shared.defs[&key];
+                    let mut local = Frame::new();
+                    if let Some((param_name, param_ty)) = d.params.first() {
+                        let val = match param_ty {
+                            Ty::Whole => arg_text
+                                .trim()
+                                .parse::<i64>()
+                                .map(Value::Whole)
+                                .unwrap_or(Value::Whole(0)),
+                            _ => Value::Text(Arc::from(arg_text)),
+                        };
+                        local.insert(param_name.clone(), val);
+                    }
+                    match child_vm.block(&d.body, &mut local) {
+                        Ok(Signal::Return(v)) => Ok(v.display()),
+                        Ok(_) => Ok(String::new()),
+                        Err(stop) => match stop.into_error() {
+                            Some(err) => Err(format!("Flow error F{} — {}", err.1, err.2)),
+                            None => Ok(String::new()),
+                        },
+                    }
+                })
+                .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?;
+                let id = self.state.alloc_id();
+                self.state.tasks.lock().unwrap().insert(id, handle);
+                Ok(Value::Whole(id))
+            }
+            "task join" => {
+                self.require_concurrency_cap(p)?;
+                let id = self.eval_whole_arg(&args[0], env)?;
+                let timeout_ms = self.eval_whole_arg(&args[1], env)?;
+                let handle = self
+                    .state
+                    .tasks
+                    .lock()
+                    .unwrap()
+                    .remove(&id)
+                    .ok_or_else(|| {
+                        Self::raise_err(p, "CONCURRENCY_ERROR", format!("Unknown task handle {id}"))
+                    })?;
+                let timeout = Duration::from_millis(timeout_ms.max(1) as u64);
+                let task_res = concurrency::join_task(handle, timeout)
+                    .map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e.to_string()))?;
+                let text = task_res.map_err(|e| Self::raise_err(p, "CONCURRENCY_ERROR", e))?;
+                self.charge_text(p, text.len())?;
+                Ok(Value::Text(Arc::from(text)))
+            }
+            _ => Err(p.err(2003, format!("Unknown definition '{n}'")).into()),
         }
     }
     fn eval(&mut self, e: &Expr, env: &Frame) -> Run<Value> {
@@ -534,8 +1018,33 @@ impl Vm<'_> {
     }
 }
 
+#[allow(dead_code)]
 pub fn run(typed: check::Typed, input: impl BufRead, output: impl Write, steps: u64) -> Res<()> {
-    execute(typed, input, output, steps, false)
+    run_with_capabilities(
+        typed,
+        input,
+        output,
+        steps,
+        net_http::Capabilities::default(),
+    )
+}
+
+pub fn run_with_capabilities(
+    typed: check::Typed,
+    input: impl BufRead,
+    output: impl Write,
+    steps: u64,
+    capabilities: net_http::Capabilities,
+) -> Res<()> {
+    run_program_with_capabilities(
+        &typed.into_program(),
+        input,
+        output,
+        steps,
+        false,
+        None,
+        capabilities,
+    )
 }
 
 pub fn execute(
@@ -550,17 +1059,38 @@ pub fn execute(
 
 pub(super) fn run_program(
     program: &Program,
+    input: impl BufRead,
+    output: impl Write,
+    steps: u64,
+    debug: bool,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
+) -> Res<()> {
+    run_program_with_capabilities(
+        program,
+        input,
+        output,
+        steps,
+        debug,
+        cancelled,
+        net_http::Capabilities::default(),
+    )
+}
+
+pub(super) fn run_program_with_capabilities(
+    program: &Program,
     mut input: impl BufRead,
     mut output: impl Write,
     steps: u64,
     debug: bool,
     cancelled: Option<&std::sync::atomic::AtomicBool>,
+    capabilities: net_http::Capabilities,
 ) -> Res<()> {
     let mut vm = Vm {
         cancelled,
         debug: debug.then(|| debug::Debugger::new(program)),
         defs: &program.defs,
         records: &program.records,
+        state: Arc::new(RuntimeState::new(capabilities)),
         input: &mut input,
         output: &mut output,
         steps,
@@ -610,6 +1140,7 @@ impl Session {
             debug: None,
             defs: &program.defs,
             records: &program.records,
+            state: Arc::new(RuntimeState::new(net_http::Capabilities::default())),
             input,
             output,
             steps: self.steps.unwrap_or(budget),

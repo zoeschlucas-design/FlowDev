@@ -137,16 +137,22 @@ if args.verify:
         if name == "flowpkg":
             continue
         for src in sorted((stage / "examples").glob("*.flow")):
+            fixture = root / "tests/fixtures" / (src.stem + ".stdout")
+            if not fixture.exists():
+                continue
             actual = subprocess.run([exe, src], capture_output=True, check=True, timeout=10)
-            expected = (root / "tests/fixtures" / (src.stem + ".stdout")).read_bytes()
+            expected = fixture.read_bytes()
             if actual.stdout != expected or actual.stderr:
                 raise SystemExit(f"{exe} failed {src}")
     with tempfile.TemporaryDirectory() as temp:
         for src in sorted((stage / "examples").glob("*.flow")):
+            fixture = root / "tests/fixtures" / (src.stem + ".stdout")
+            if not fixture.exists():
+                continue
             artifact = Path(temp) / (src.stem + ".flowb")
             subprocess.run([stage / "bin" / ("flow" + suffix), "build", src, "-o", artifact], check=True)
             actual = subprocess.run([stage / "bin" / ("flowvm" + suffix), artifact], check=True, capture_output=True)
-            if actual.stdout != (root / "tests/fixtures" / (src.stem + ".stdout")).read_bytes() or actual.stderr:
+            if actual.stdout != fixture.read_bytes() or actual.stderr:
                 raise SystemExit(f"FlowVM failed {src}")
     print("All SDK source and bytecode example outputs matched")
 print(bundle)

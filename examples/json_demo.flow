@@ -1,0 +1,25 @@
+Define record Profile
+    name is text
+    role is text
+    level is whole number
+End record
+
+Set user to new Profile(name is "Lucas", role is "founder", level is 42)
+Set encoded to format json user
+Say "Encoded record: " followed by encoded
+
+Set raw to "{ \"tags\": [\"flow\", \"json\", \"v2\"], \"user\": { \"name\": \"Lucas\", \"active\": true } }"
+Set canonical to parse json raw
+Say "Canonical JSON: " followed by canonical
+
+Set username to json field "user.name" of canonical
+Set second tag to json field "tags[1]" of canonical
+Say "User: " followed by username
+Say "Second tag: " followed by second tag
+
+Try
+    Set bad to parse json "{invalid json}"
+    Say bad
+On error as err
+    Say "Caught expected JSON error: " followed by field code of err
+End try

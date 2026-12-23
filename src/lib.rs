@@ -3,10 +3,15 @@
 mod bytecode;
 mod check;
 mod compose;
+pub mod concurrency;
 mod editor;
 pub mod ffi;
+pub mod json;
 mod lexer;
 pub mod lowlevel;
+pub mod net_http;
+pub use net_http::Capabilities;
+pub use value::{MapKey, Ty, Value};
 mod modules;
 mod native;
 mod parallel;
@@ -63,6 +68,8 @@ Options:
   --budget N       Set the step budget (default 1000000)
   --collections    Enable the opt-in collections profile (typed lists)
   --modules        Enable the opt-in local modules profile (Use/Export)
+  --net            Enable capability-gated networking & HTTP/1.1 operations
+  --concurrency    Enable capability-gated concurrent tasks & channels
 
 Successful commands exit with zero. Errors go to stderr and program output to stdout.
 ";
@@ -96,6 +103,22 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         true
     } else {
         false
+    };
+    let allow_net = if let Some(i) = args.iter().position(|s| s == "--net") {
+        args.remove(i);
+        true
+    } else {
+        false
+    };
+    let allow_concurrency = if let Some(i) = args.iter().position(|s| s == "--concurrency") {
+        args.remove(i);
+        true
+    } else {
+        false
+    };
+    let capabilities = Capabilities {
+        net: allow_net,
+        concurrency: allow_concurrency,
     };
     if !runtime_only && args.first().is_some_and(|s| s == "specialize") {
         return parser::specialize::run(&args[1..], collections);
@@ -330,8 +353,14 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         if let Some(workers) = jobs {
             return parallel::run(typed, workers, budget, path, "");
         }
-        return runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
-            .map_err(|e| e.render(path, ""));
+        return runtime::run_with_capabilities(
+            typed,
+            io::stdin().lock(),
+            io::stdout().lock(),
+            budget,
+            capabilities,
+        )
+        .map_err(|e| e.render(path, ""));
     }
     let source_text = read_source(path)?;
     let source = source_text.as_str();
@@ -417,10 +446,31 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     (if check {
         Ok(())
     } else {
-        runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
+        runtime::run_with_capabilities(
+            typed,
+            io::stdin().lock(),
+            io::stdout().lock(),
+            budget,
+            capabilities,
+        )
     })
     .map_err(|error| error.render_in(&sources))
 }
+/// Compiles and executes Flow source code with explicit runtime capabilities.
+pub fn run_source_with_capabilities(
+    source: &str,
+    collections: bool,
+    capabilities: Capabilities,
+    input: impl io::BufRead,
+    output: impl Write,
+    budget: u64,
+) -> Result<(), String> {
+    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+    let typed = compile_profile(source, collections).map_err(|e| e.render("<memory>", source))?;
+    runtime::run_with_capabilities(typed, input, output, budget, capabilities)
+        .map_err(|e| e.render("<memory>", source))
+}
+
 #[cfg(test)]
 mod tests;
 
