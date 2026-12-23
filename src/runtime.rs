@@ -1,3 +1,4 @@
+mod debug;
 use super::*;
 use std::io::{BufRead, Read};
 type Frame = HashMap<String, Value>;
@@ -21,6 +22,7 @@ struct Vm<'a> {
     defs: &'a HashMap<String, Def>,
     input: &'a mut dyn BufRead,
     output: &'a mut dyn Write,
+    debug: Option<debug::Debugger>,
     steps: u64,
     calls: usize,
     depth: usize,
@@ -65,6 +67,9 @@ impl Vm<'_> {
     }
     fn ask(&mut self, p: Pos, prompt: &str, t: Ty) -> Run<Value> {
         self.write(p, prompt)?;
+        if self.debug.is_some() {
+            eprintln!("@input")
+        }
         let mut line = String::new();
         let n = (&mut *self.input)
             .take(1048579)
@@ -110,9 +115,15 @@ impl Vm<'_> {
         for ((name, ty), arg) in d.params.iter().zip(args) {
             local.insert(name.clone(), self.eval(arg, env)?.widen(*ty, arg.p)?);
         }
+        if let Some(debug) = &mut self.debug {
+            debug.enter(n, p, env)
+        }
         self.calls += 1;
         let signal = self.block(&d.body, &mut local)?;
         self.calls -= 1;
+        if let Some(debug) = &mut self.debug {
+            debug.leave()
+        }
         match (signal, d.result) {
             (Signal::Return(v), Some(t)) => Ok(v.widen(t, p)?),
             _ => Ok(Value::Nothing),
@@ -181,6 +192,9 @@ impl Vm<'_> {
     }
     fn execute(&mut self, body: &Block, env: &mut Frame) -> Run<Signal> {
         for (p, s) in body {
+            if let Some(debug) = &mut self.debug {
+                debug.before(*p, env, self.input)?
+            }
             self.tick(*p)?;
             match s {
                 Stmt::Append(n, e) => {
@@ -269,14 +283,19 @@ impl Vm<'_> {
         Ok(Signal::Next)
     }
 }
-pub fn run(
+pub fn run(typed: check::Typed, input: impl BufRead, output: impl Write, steps: u64) -> Res<()> {
+    execute(typed, input, output, steps, false)
+}
+pub fn execute(
     typed: check::Typed,
     mut input: impl BufRead,
     mut output: impl Write,
     steps: u64,
+    debug: bool,
 ) -> Res<()> {
     let program = typed.into_program();
     let mut vm = Vm {
+        debug: debug.then(debug::Debugger::new),
         defs: &program.defs,
         input: &mut input,
         output: &mut output,

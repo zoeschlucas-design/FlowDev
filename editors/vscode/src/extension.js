@@ -32,7 +32,7 @@ function discover() {
   }
   return "";
 }
-async function launch(file) {
+async function prepare(file) {
   const compiler = discover();
   if (!compiler)
     throw new Error(
@@ -45,6 +45,10 @@ async function launch(file) {
     (!(await doc.save()) && doc.isDirty)
   )
     throw new Error("Save a .flow program before running.");
+  return { compiler, collections: collections() };
+}
+async function launch(file) {
+  const { compiler } = await prepare(file);
   const task = new vscode.Task(
     { type: "flow", program: file },
     vscode.TaskScope.Workspace,
@@ -158,7 +162,7 @@ async function activate(context) {
     vscode.debug.registerDebugAdapterDescriptorFactory("flow", {
       createDebugAdapterDescriptor: () =>
         new vscode.DebugAdapterInlineImplementation(
-          new Adapter(vscode, launch),
+          new Adapter(vscode, launch, prepare),
         ),
     }),
     vscode.debug.registerDebugConfigurationProvider("flow", {

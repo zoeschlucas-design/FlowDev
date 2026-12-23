@@ -670,3 +670,35 @@ fn format_does_not_execute_or_overwrite() {
     assert_eq!(fs::read_to_string(&file).unwrap(), src);
     fs::remove_file(file).unwrap()
 }
+
+#[test]
+fn debugger_input_is_separate_from_commands() {
+    let file = std::env::temp_dir().join(format!("debug-flow-{}.flow", std::process::id()));
+    fs::write(
+        &file,
+        "Ask \"Name?\" and save the answer as person\nSay person",
+    )
+    .unwrap();
+    let mut child = Command::new(FLOW)
+        .arg("debug")
+        .arg(&file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"go 2\nstep\nnext\n")
+        .unwrap();
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert_eq!(output.stdout, b"Name?\nstep\n");
+    let trace = String::from_utf8(output.stderr).unwrap();
+    assert!(trace.contains("@input\n"));
+    assert!(trace.contains("@stop\tbreakpoint"));
+    assert!(trace.contains("@local\tperson\tText\t\"step\""));
+    fs::remove_file(file).unwrap()
+}

@@ -121,7 +121,7 @@
     "debuggers": [
       {
         "type": "flow",
-        "label": "Flow (launch only)",
+        "label": "Flow",
         "languages": [
           "flow"
         ],
@@ -134,6 +134,11 @@
               "program": {
                 "type": "string",
                 "description": "Flow program to launch."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Pause before the first executable statement."
               }
             }
           }
@@ -146,6 +151,11 @@
             "program": "${file}"
           }
         ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "flow"
       }
     ]
   }

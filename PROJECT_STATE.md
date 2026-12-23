@@ -92,3 +92,13 @@ Local x64 Linux medians from sdk/benchmark-native.py were source 14.386 ms, Flow
 src/parser/format.rs uses the compiler's vocabulary and token boundaries. src/bytecode.rs provides a position-independent comparison for the typed instructions before and after formatting. src/lib.rs supplies CLI and stdin entry points. The VS Code server uses the same implementation. Tests cover idempotence, Unicode, comments, aliases, lists, BOM and CRLF, and confirm that source files remain untouched.
 
 Linux debug and release runs each passed 86 Rust tests. Four editor integration tests passed. The real VS Code host returned minimal edits, so the smoke test reconstructs the document before asserting its final contents. Formatting, navigation and terminal execution passed in that host. The roadmap now counts 24/50 checkpoints. Interactive debugging remains open.
+
+## 0.1-dev · Interactive source debugger · 25/50 roadmap checkpoints
+
+Added statement hooks and a private debug channel in src/runtime.rs, src/runtime/debug.rs and src/lib.rs. The VS Code manifest, extension and adapter now connect F5 to the same interpreter. Tests in tests/cli.rs and editors/vscode/test cover input isolation, stepping through calls, inspecting frames and locals, continuing and normal exit. Updated both READMEs, the capability matrix and the pending repository description. No syntax changes. Direct GitHub description updates remain blocked by the integration's HTTP 403.
+
+Linux x64 evidence: fmt and strict Clippy passed, 87 Rust tests passed per profile (debug and release), three separate release benchmarks passed, five editor tests passed with the installed VSIX binaries. Isolated VS Code host passed entry pause, stack inspection and continuation. Linux SDK verification and repeated installation passed. Rebuilt Windows x64 installer and ZIP and both macOS archives by cross-compilation. Local runtime checks do not establish behavior on these other systems.
+
+Release medians on this runner were 16.295 ms to compile 10,001 statements, 13.498 ms for 100,000 increments, 1.797/4.021/14.095 ms for FlowB encode/load/run and 7.010 ms for 100,000 list appends. Process high-water mark at the source benchmark was 16,312 KiB. These measure ordinary execution.
+
+Only source statements stop. Breakpoint updates apply at resume and non-executable lines can be marked without stopping. No asynchronous pause or mutation. Next verify actual breakpoint locations against executable statement positions, test platform builds and extend native parity. Keep module syntax proposal-only. Full self-hosting remains outstanding.

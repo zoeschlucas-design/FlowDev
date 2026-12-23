@@ -176,7 +176,7 @@ test("real TextMate tokenization, snippets and .flow contributions", async () =>
     assert.doesNotMatch(response.stdout, /^E\t/m);
   }
 });
-test("DAP initialize, launch, unsupported breakpoints and exit", async () => {
+test("DAP no-debug terminal launch and exit", async () => {
   const { Adapter } = require("../src/adapter");
   const msgs = [],
     task = {};
@@ -199,18 +199,14 @@ test("DAP initialize, launch, unsupported breakpoints and exit", async () => {
     assert.equal(file, "test.flow");
     return task;
   });
-  for (const [i, command] of [
-    "initialize",
-    "launch",
-    "setBreakpoints",
-  ].entries())
+  for (const [i, command] of ["initialize", "launch"].entries())
     await adapter.handleMessage({
       type: "request",
       seq: i + 1,
       command,
-      arguments: { program: "test.flow", breakpoints: [{ line: 1 }] },
+      arguments: { program: "test.flow", noDebug: true },
     });
-  assert.equal(msgs.at(-1).body.breakpoints[0].verified, false);
+  assert.equal(msgs.at(-1).success, true);
   end({ execution: task, exitCode: 0 });
   assert.deepEqual(
     msgs.filter((x) => x.event).map((x) => x.event),
@@ -267,5 +263,82 @@ test(
     assert.ok(items.some((x) => x.label === "Say"));
     await conn.sendRequest("shutdown");
     await conn.sendNotification("exit");
+  },
+);
+test(
+  "DAP stops at real statements, inspects frames, steps and exits",
+  { timeout: 12000 },
+  async (t) => {
+    const { Adapter } = require("../src/adapter");
+    const { EventEmitter, once } = require("node:events");
+    const events = new EventEmitter();
+    const replies = new Map();
+    let output = "";
+    const api = {
+      EventEmitter: class {
+        fire(m) {
+          if (m.type === "response") replies.set(m.request_seq, m);
+          else if (m.event === "output") output += m.body.output;
+          else events.emit(m.event, m.body);
+        }
+        dispose() {}
+      },
+      tasks: {
+        onDidEndTaskProcess() {
+          return { dispose() {} };
+        },
+      },
+    };
+    const adapter = new Adapter(api, null, async () => ({
+      compiler,
+      collections: false,
+    }));
+    t.after(() => adapter.dispose());
+    const program = path.resolve("../../examples/functions.flow");
+    let seq = 0;
+    async function send(command, args = {}) {
+      await adapter.handleMessage({
+        type: "request",
+        seq: ++seq,
+        command,
+        arguments: args,
+      });
+      const reply = replies.get(seq);
+      assert.ok(reply.success, reply.message);
+      return reply.body;
+    }
+    async function stop(command, reason, line) {
+      const stopped = once(events, "stopped");
+      await send(command);
+      assert.equal((await stopped)[0].reason, reason);
+      const stack = (await send("stackTrace")).stackFrames;
+      assert.equal(stack[0].line, line);
+      return stack;
+    }
+    await send("initialize");
+    await send("launch", { program, stopOnEntry: true });
+    await send("setBreakpoints", {
+      source: { path: program },
+      breakpoints: [{ line: 6 }],
+    });
+    await stop("configurationDone", "entry", 9);
+    const stack = await stop("stepIn", "step", 2);
+    assert.deepEqual(
+      stack.map((x) => x.name),
+      ["greet", "program"],
+    );
+    const scope = (await send("scopes", { frameId: 1 })).scopes[0];
+    const locals = (await send("variables", scope)).variables;
+    assert.deepEqual(
+      locals.map((x) => x.value),
+      ['"Lucas"'],
+    );
+    await stop("stepOut", "step", 10);
+    await stop("continue", "breakpoint", 6);
+    await stop("next", "step", 11);
+    const exit = once(events, "exited");
+    await send("continue");
+    assert.equal((await exit)[0].exitCode, 0);
+    assert.equal(output, "Hello, Lucas\n59.97\n");
   },
 );

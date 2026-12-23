@@ -52,5 +52,46 @@ exports.run = async () => {
   });
   await vscode.commands.executeCommand("flow.run");
   assert.equal(await exit, 0);
+  const sessionCheck = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error("No debugger exit")), 20000);
+    let checked = false;
+    const hook = vscode.debug.registerDebugAdapterTrackerFactory("flow", {
+      createDebugAdapterTracker(session) {
+        return {
+          onDidSendMessage: async (msg) => {
+            try {
+              if (msg.event === "stopped") {
+                const result = await session.customRequest("stackTrace", {
+                  threadId: 1,
+                });
+                assert.equal(result.stackFrames[0].line, 1);
+                checked = true;
+                await session.customRequest("continue", { threadId: 1 });
+              }
+              if (msg.event === "exited") {
+                clearTimeout(timer);
+                hook.dispose();
+                assert.equal(msg.body.exitCode, 0);
+                assert.ok(checked);
+                resolve();
+              }
+            } catch (error) {
+              reject(error);
+            }
+          },
+        };
+      },
+    });
+  });
+  assert.ok(
+    await vscode.debug.startDebugging(vscode.workspace.workspaceFolders[0], {
+      type: "flow",
+      request: "launch",
+      name: "Flow smoke test",
+      program: uri.fsPath,
+      stopOnEntry: true,
+    }),
+  );
+  await sessionCheck;
   console.log("FLOW HOST PASS");
 };
