@@ -78,6 +78,12 @@ impl Writer {
                 self.byte(11);
                 self.expr(list)
             }
+            Kind::Byte(i, text) => {
+                self.collections();
+                self.byte(12);
+                self.expr(i);
+                self.expr(text)
+            }
             Kind::Lit(v) => match v {
                 Value::List(..) => unreachable!("lists are built by instructions"),
                 Value::Whole(x) | Value::Decimal(x) => {
@@ -338,6 +344,13 @@ impl Reader<'_> {
             11 if self.collections => {
                 self.log(at, p, "LENGTH");
                 Kind::Length(Box::new(self.expr(depth + 1)?))
+            }
+            12 if self.collections => {
+                self.log(at, p, "BYTE");
+                Kind::Byte(
+                    Box::new(self.expr(depth + 1)?),
+                    Box::new(self.expr(depth + 1)?),
+                )
             }
             16..=29 => {
                 let op = OPS[(op - 16) as usize];

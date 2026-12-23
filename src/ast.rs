@@ -25,6 +25,7 @@ pub enum Kind {
     List(Ty, Vec<Expr>),
     Item(Box<Expr>, Box<Expr>),
     Length(Box<Expr>),
+    Byte(Box<Expr>, Box<Expr>),
     Lit(Value),
     Read(String),
     Call(String, Vec<Expr>),

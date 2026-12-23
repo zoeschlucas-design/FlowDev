@@ -1,5 +1,6 @@
 operation	preferred	alternatives	grammar	operands	version
 list	list of		_ type "(" [expr {"," expr}] ")"	scalar elements of declared type	collections-1
 append	append		_ expr to name	initialized list and compatible element	collections-1
-length	length of		_ name	list yielding a whole number	collections-1
+length	length of		_ name	list or text yielding a whole number	collections-1
+byte	byte		_ expr of name	one-based whole index and text	collections-1
 item	item		_ expr of name	one-based whole index and list	collections-1

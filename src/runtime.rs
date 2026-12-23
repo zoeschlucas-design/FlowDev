@@ -149,11 +149,25 @@ impl Vm<'_> {
                 }
                 Value::List(e.ty.unwrap(), std::sync::Arc::new(vs))
             }
-            Kind::Length(list) => {
-                let Value::List(_, vs) = self.eval(list, env)? else {
+            Kind::Length(target) => match self.eval(target, env)? {
+                Value::List(_, vs) => Value::Whole(vs.len() as i64),
+                Value::Text(s) => Value::Whole(s.len() as i64),
+                _ => unreachable!(),
+            },
+            Kind::Byte(index, text) => {
+                let Value::Whole(i) = self.eval(index, env)? else {
                     unreachable!()
                 };
-                Value::Whole(vs.len() as i64)
+                let Value::Text(s) = self.eval(text, env)? else {
+                    unreachable!()
+                };
+                let idx = usize::try_from(i).ok().and_then(|x| x.checked_sub(1));
+                Value::Whole(*idx.and_then(|x| s.as_bytes().get(x)).ok_or_else(|| {
+                    e.p.err(
+                        3009,
+                        format!("Byte {i} is outside text of length {}", s.len()),
+                    )
+                })? as i64)
             }
             Kind::Item(index, list) => {
                 let Value::Whole(i) = self.eval(index, env)? else {

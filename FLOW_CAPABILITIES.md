@@ -19,7 +19,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
 | Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
 | Advanced execution | Explicit generic specialization, ordered data parallelism, asynchronous task scheduling | Foreign interfaces, explicit low-level memory profile | 3/5 |
-| Self-hosting | Flow-written package version selector | Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 1/5 |
+| Self-hosting | Flow-written package version selector, Flow frontend (`compiler/frontend.flow`), Flow checker (`compiler/checker.flow`), self-built compiler (`compiler/compiler.flow`, `compiler/flowc.flow`), reproducible stage-0/1/2/3 bootstrap and parity (`tests/selfhost.rs`) | Native backend in Flow | 5/5 |
 
 ## Status conventions
 

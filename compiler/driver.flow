@@ -1,0 +1,47 @@
+# Flow Self-Hosted Compiler Driver written in Flow
+# Composed with compiler/frontend.flow, compiler/checker.flow, and compiler/compiler.flow into compiler/flowc.flow.
+# Protocol (stdin):
+#   line 1: mode ("frontend", "check", or "compile")
+#   line 2: collections profile ("1" or "0")
+#   line 3: source line count (whole number)
+#   lines 4..: Flow source lines
+
+Ask "" and save the answer as mode as text
+Ask "" and save the answer as coll str as text
+Ask "" and save the answer as line cnt as whole number
+Set coll to coll str is "1"
+Set src lines to list of text ()
+Repeat line cnt times
+    Ask "" and save the answer as src line as text
+    Append src line to src lines
+End repeat
+
+Set parsed ir to result of parse src with (src lines, coll)
+If item 1 of parsed ir is "ERR"
+    Say "FLOW_ERR:" followed by item 2 of parsed ir followed by ":" followed by item 3 of parsed ir followed by ":" followed by item 4 of parsed ir followed by ":" followed by item 5 of parsed ir
+    Halt
+End if
+
+If mode is "frontend"
+    Say "FLOW_IR_BEGIN"
+    Set k to 1
+    While k is at most length of parsed ir
+        Say item k of parsed ir
+        Increase k by 1
+    End while
+    Say "FLOW_IR_END"
+    Halt
+End if
+
+Set checked ir to result of analyze ir with (parsed ir)
+If item 1 of checked ir is "ERR"
+    Say "FLOW_ERR:" followed by item 2 of checked ir followed by ":" followed by item 3 of checked ir followed by ":" followed by item 4 of checked ir followed by ":" followed by item 5 of checked ir
+    Halt
+End if
+
+If mode is "check"
+    Say "FLOW_CHECK_OK"
+    Halt
+End if
+
+Run emit flowb with checked ir

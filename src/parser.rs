@@ -71,7 +71,8 @@ impl<'a> Line<'a> {
     }
     fn reserved(&self) -> bool {
         registry().reserved.contains(self.key())
-            || (self.collections && matches!(self.key(), "append" | "list" | "length" | "item"))
+            || (self.collections
+                && matches!(self.key(), "append" | "list" | "length" | "item" | "byte"))
     }
     fn name(&mut self) -> Res<String> {
         let start = self.i;
@@ -151,6 +152,12 @@ impl<'a> Line<'a> {
             self.need("of")?;
             let x = Expr::new(self.t().p, Kind::Read(self.name()?));
             return Ok(Expr::new(p, Kind::Item(Box::new(index), Box::new(x))));
+        }
+        if self.collections && self.take("byte") {
+            let index = self.expr(0)?;
+            self.need("of")?;
+            let x = Expr::new(self.t().p, Kind::Read(self.name()?));
+            return Ok(Expr::new(p, Kind::Byte(Box::new(index), Box::new(x))));
         }
         if self.take("result of") {
             let name = self.name()?;

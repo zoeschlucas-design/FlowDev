@@ -63,8 +63,16 @@ impl Scope<'_> {
                 compatible(index.p, self.expr(index, ready)?, Ty::Whole)?;
                 self.expr(list, ready)?.element(p)?
             }
-            Kind::Length(list) => {
-                self.expr(list, ready)?.element(p)?;
+            Kind::Length(target) => {
+                let t = self.expr(target, ready)?;
+                if t != Ty::Text {
+                    t.element(p)?;
+                }
+                Ty::Whole
+            }
+            Kind::Byte(index, text) => {
+                compatible(index.p, self.expr(index, ready)?, Ty::Whole)?;
+                compatible(text.p, self.expr(text, ready)?, Ty::Text)?;
                 Ty::Whole
             }
             Kind::Lit(v) => v.ty(),
