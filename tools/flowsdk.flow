@@ -1,0 +1,2120 @@
+# Flow SDK Manifest, SHA-256, CRC-32 & Deterministic ZIP Tool (tools/flowsdk.flow)
+# Independence Stage 2B — zero Python/Node at packaging time.
+# Requires --collections. Protocol on stdin; markers on stdout.
+#
+# Commands:
+#   sha256
+#     <byte_count>
+#     <byte_count lines of decimal byte values 0..255>
+#     -> FLOWSDK_SHA256:<64 hex>
+#   crc32
+#     <byte_count>
+#     <bytes...>
+#     -> FLOWSDK_CRC32:<unsigned decimal>
+#   manifest
+#     <file_count>
+#     repeated: <relpath>
+#               <byte_count>
+#               <bytes...>
+#     -> FLOWSDK_MANIFEST_BEGIN ... sorted SHA256SUMS lines ... FLOWSDK_MANIFEST_END
+#   verify
+#     <manifest_line_count>
+#     <manifest lines "digest  path">
+#     <file_count>
+#     repeated: <relpath>
+#               <byte_count>
+#               <bytes...>
+#     -> FLOWSDK_VERIFY_OK:<n> or FLOWSDK_ERR:...
+#   zip
+#     <SOURCE_DATE_EPOCH or 0 for default 2026-01-01>
+#     <file_count>
+#     repeated: <arcname including Flow/ prefix>
+#               <is_exec 0|1>
+#               <byte_count>
+#               <bytes...>
+#     -> FLOWSDK_ZIP_HEX_BEGIN ... hex bytes ... FLOWSDK_ZIP_HEX_END
+
+Define fs rem with val as whole number and mod as whole number returning whole number
+    Set r to val
+    If mod is 0
+        Return 0
+    End if
+    If r is below mod
+        Return r
+    End if
+    Set steps to list of whole number ()
+    Set step to mod
+    While step is at most r
+        Append step to steps
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than r
+            Break
+        End if
+        Set step to dbl
+    End while
+    Set idx to length of steps
+    While idx is greater than 0
+        Set cur to item idx of steps
+        If r is at least cur
+            Decrease r by cur
+        End if
+        Decrease idx by 1
+    End while
+    Return r
+End definition
+
+Define fs div with val as whole number and mod as whole number returning whole number
+    Set quot to 0
+    Set r to val
+    If mod is 0
+        Return 0
+    End if
+    If r is below mod
+        Return 0
+    End if
+    Set steps to list of whole number ()
+    Set bits to list of whole number ()
+    Set step to mod
+    Set bit to 1
+    While step is at most r
+        Append step to steps
+        Append bit to bits
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than r
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    Set idx to length of steps
+    While idx is greater than 0
+        Set cur to item idx of steps
+        If r is at least cur
+            Decrease r by cur
+            Increase quot by item idx of bits
+        End if
+        Decrease idx by 1
+    End while
+    Return quot
+End definition
+
+Define fs u32 with n as whole number returning whole number
+    Set m to 4294967296
+    If n is at least 0
+        If n is below m
+            Return n
+        End if
+        Return result of fs rem with (n, m)
+    End if
+    Set r to n
+    While r is below 0
+        Increase r by m
+    End while
+    Return r
+End definition
+
+Define fs pow2 with n as whole number returning whole number
+    Set out to 1
+    Set i to 0
+    While i is below n
+        Set out to out multiplied by 2
+        Increase i by 1
+    End while
+    Return out
+End definition
+Define fs mkband returning list of whole number
+    Set lut to list of whole number ()
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 6 to lut
+    Append 6 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 6 to lut
+    Append 6 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 10 to lut
+    Append 10 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 10 to lut
+    Append 10 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 12 to lut
+    Append 12 to lut
+    Append 12 to lut
+    Append 12 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 0 to lut
+    Append 0 to lut
+    Append 2 to lut
+    Append 2 to lut
+    Append 4 to lut
+    Append 4 to lut
+    Append 6 to lut
+    Append 6 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 10 to lut
+    Append 10 to lut
+    Append 12 to lut
+    Append 12 to lut
+    Append 14 to lut
+    Append 14 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Return lut
+End definition
+Define fs mkxor returning list of whole number
+    Set lut to list of whole number ()
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 0 to lut
+    Append 1 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 13 to lut
+    Append 12 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 9 to lut
+    Append 8 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 5 to lut
+    Append 4 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 1 to lut
+    Append 0 to lut
+    Return lut
+End definition
+Define fs mkor returning list of whole number
+    Set lut to list of whole number ()
+    Append 0 to lut
+    Append 1 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 1 to lut
+    Append 1 to lut
+    Append 3 to lut
+    Append 3 to lut
+    Append 5 to lut
+    Append 5 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 9 to lut
+    Append 9 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 2 to lut
+    Append 3 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 3 to lut
+    Append 3 to lut
+    Append 3 to lut
+    Append 3 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 4 to lut
+    Append 5 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 5 to lut
+    Append 5 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 5 to lut
+    Append 5 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 6 to lut
+    Append 7 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 7 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 8 to lut
+    Append 9 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 9 to lut
+    Append 9 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 9 to lut
+    Append 9 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 10 to lut
+    Append 11 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 11 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 12 to lut
+    Append 13 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 13 to lut
+    Append 13 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 14 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Append 15 to lut
+    Return lut
+End definition
+Define fs mkcrc returning list of whole number
+    Set lut to list of whole number ()
+    Append 0 to lut
+    Append 1996959894 to lut
+    Append 3993919788 to lut
+    Append 2567524794 to lut
+    Append 124634137 to lut
+    Append 1886057615 to lut
+    Append 3915621685 to lut
+    Append 2657392035 to lut
+    Append 249268274 to lut
+    Append 2044508324 to lut
+    Append 3772115230 to lut
+    Append 2547177864 to lut
+    Append 162941995 to lut
+    Append 2125561021 to lut
+    Append 3887607047 to lut
+    Append 2428444049 to lut
+    Append 498536548 to lut
+    Append 1789927666 to lut
+    Append 4089016648 to lut
+    Append 2227061214 to lut
+    Append 450548861 to lut
+    Append 1843258603 to lut
+    Append 4107580753 to lut
+    Append 2211677639 to lut
+    Append 325883990 to lut
+    Append 1684777152 to lut
+    Append 4251122042 to lut
+    Append 2321926636 to lut
+    Append 335633487 to lut
+    Append 1661365465 to lut
+    Append 4195302755 to lut
+    Append 2366115317 to lut
+    Append 997073096 to lut
+    Append 1281953886 to lut
+    Append 3579855332 to lut
+    Append 2724688242 to lut
+    Append 1006888145 to lut
+    Append 1258607687 to lut
+    Append 3524101629 to lut
+    Append 2768942443 to lut
+    Append 901097722 to lut
+    Append 1119000684 to lut
+    Append 3686517206 to lut
+    Append 2898065728 to lut
+    Append 853044451 to lut
+    Append 1172266101 to lut
+    Append 3705015759 to lut
+    Append 2882616665 to lut
+    Append 651767980 to lut
+    Append 1373503546 to lut
+    Append 3369554304 to lut
+    Append 3218104598 to lut
+    Append 565507253 to lut
+    Append 1454621731 to lut
+    Append 3485111705 to lut
+    Append 3099436303 to lut
+    Append 671266974 to lut
+    Append 1594198024 to lut
+    Append 3322730930 to lut
+    Append 2970347812 to lut
+    Append 795835527 to lut
+    Append 1483230225 to lut
+    Append 3244367275 to lut
+    Append 3060149565 to lut
+    Append 1994146192 to lut
+    Append 31158534 to lut
+    Append 2563907772 to lut
+    Append 4023717930 to lut
+    Append 1907459465 to lut
+    Append 112637215 to lut
+    Append 2680153253 to lut
+    Append 3904427059 to lut
+    Append 2013776290 to lut
+    Append 251722036 to lut
+    Append 2517215374 to lut
+    Append 3775830040 to lut
+    Append 2137656763 to lut
+    Append 141376813 to lut
+    Append 2439277719 to lut
+    Append 3865271297 to lut
+    Append 1802195444 to lut
+    Append 476864866 to lut
+    Append 2238001368 to lut
+    Append 4066508878 to lut
+    Append 1812370925 to lut
+    Append 453092731 to lut
+    Append 2181625025 to lut
+    Append 4111451223 to lut
+    Append 1706088902 to lut
+    Append 314042704 to lut
+    Append 2344532202 to lut
+    Append 4240017532 to lut
+    Append 1658658271 to lut
+    Append 366619977 to lut
+    Append 2362670323 to lut
+    Append 4224994405 to lut
+    Append 1303535960 to lut
+    Append 984961486 to lut
+    Append 2747007092 to lut
+    Append 3569037538 to lut
+    Append 1256170817 to lut
+    Append 1037604311 to lut
+    Append 2765210733 to lut
+    Append 3554079995 to lut
+    Append 1131014506 to lut
+    Append 879679996 to lut
+    Append 2909243462 to lut
+    Append 3663771856 to lut
+    Append 1141124467 to lut
+    Append 855842277 to lut
+    Append 2852801631 to lut
+    Append 3708648649 to lut
+    Append 1342533948 to lut
+    Append 654459306 to lut
+    Append 3188396048 to lut
+    Append 3373015174 to lut
+    Append 1466479909 to lut
+    Append 544179635 to lut
+    Append 3110523913 to lut
+    Append 3462522015 to lut
+    Append 1591671054 to lut
+    Append 702138776 to lut
+    Append 2966460450 to lut
+    Append 3352799412 to lut
+    Append 1504918807 to lut
+    Append 783551873 to lut
+    Append 3082640443 to lut
+    Append 3233442989 to lut
+    Append 3988292384 to lut
+    Append 2596254646 to lut
+    Append 62317068 to lut
+    Append 1957810842 to lut
+    Append 3939845945 to lut
+    Append 2647816111 to lut
+    Append 81470997 to lut
+    Append 1943803523 to lut
+    Append 3814918930 to lut
+    Append 2489596804 to lut
+    Append 225274430 to lut
+    Append 2053790376 to lut
+    Append 3826175755 to lut
+    Append 2466906013 to lut
+    Append 167816743 to lut
+    Append 2097651377 to lut
+    Append 4027552580 to lut
+    Append 2265490386 to lut
+    Append 503444072 to lut
+    Append 1762050814 to lut
+    Append 4150417245 to lut
+    Append 2154129355 to lut
+    Append 426522225 to lut
+    Append 1852507879 to lut
+    Append 4275313526 to lut
+    Append 2312317920 to lut
+    Append 282753626 to lut
+    Append 1742555852 to lut
+    Append 4189708143 to lut
+    Append 2394877945 to lut
+    Append 397917763 to lut
+    Append 1622183637 to lut
+    Append 3604390888 to lut
+    Append 2714866558 to lut
+    Append 953729732 to lut
+    Append 1340076626 to lut
+    Append 3518719985 to lut
+    Append 2797360999 to lut
+    Append 1068828381 to lut
+    Append 1219638859 to lut
+    Append 3624741850 to lut
+    Append 2936675148 to lut
+    Append 906185462 to lut
+    Append 1090812512 to lut
+    Append 3747672003 to lut
+    Append 2825379669 to lut
+    Append 829329135 to lut
+    Append 1181335161 to lut
+    Append 3412177804 to lut
+    Append 3160834842 to lut
+    Append 628085408 to lut
+    Append 1382605366 to lut
+    Append 3423369109 to lut
+    Append 3138078467 to lut
+    Append 570562233 to lut
+    Append 1426400815 to lut
+    Append 3317316542 to lut
+    Append 2998733608 to lut
+    Append 733239954 to lut
+    Append 1555261956 to lut
+    Append 3268935591 to lut
+    Append 3050360625 to lut
+    Append 752459403 to lut
+    Append 1541320221 to lut
+    Append 2607071920 to lut
+    Append 3965973030 to lut
+    Append 1969922972 to lut
+    Append 40735498 to lut
+    Append 2617837225 to lut
+    Append 3943577151 to lut
+    Append 1913087877 to lut
+    Append 83908371 to lut
+    Append 2512341634 to lut
+    Append 3803740692 to lut
+    Append 2075208622 to lut
+    Append 213261112 to lut
+    Append 2463272603 to lut
+    Append 3855990285 to lut
+    Append 2094854071 to lut
+    Append 198958881 to lut
+    Append 2262029012 to lut
+    Append 4057260610 to lut
+    Append 1759359992 to lut
+    Append 534414190 to lut
+    Append 2176718541 to lut
+    Append 4139329115 to lut
+    Append 1873836001 to lut
+    Append 414664567 to lut
+    Append 2282248934 to lut
+    Append 4279200368 to lut
+    Append 1711684554 to lut
+    Append 285281116 to lut
+    Append 2405801727 to lut
+    Append 4167216745 to lut
+    Append 1634467795 to lut
+    Append 376229701 to lut
+    Append 2685067896 to lut
+    Append 3608007406 to lut
+    Append 1308918612 to lut
+    Append 956543938 to lut
+    Append 2808555105 to lut
+    Append 3495958263 to lut
+    Append 1231636301 to lut
+    Append 1047427035 to lut
+    Append 2932959818 to lut
+    Append 3654703836 to lut
+    Append 1088359270 to lut
+    Append 936918000 to lut
+    Append 2847714899 to lut
+    Append 3736837829 to lut
+    Append 1202900863 to lut
+    Append 817233897 to lut
+    Append 3183342108 to lut
+    Append 3401237130 to lut
+    Append 1404277552 to lut
+    Append 615818150 to lut
+    Append 3134207493 to lut
+    Append 3453421203 to lut
+    Append 1423857449 to lut
+    Append 601450431 to lut
+    Append 3009837614 to lut
+    Append 3294710456 to lut
+    Append 1567103746 to lut
+    Append 711928724 to lut
+    Append 3020668471 to lut
+    Append 3272380065 to lut
+    Append 1510334235 to lut
+    Append 755167117 to lut
+    Return lut
+End definition
+Define fs mkk returning list of whole number
+    Set lut to list of whole number ()
+    Append 1116352408 to lut
+    Append 1899447441 to lut
+    Append 3049323471 to lut
+    Append 3921009573 to lut
+    Append 961987163 to lut
+    Append 1508970993 to lut
+    Append 2453635748 to lut
+    Append 2870763221 to lut
+    Append 3624381080 to lut
+    Append 310598401 to lut
+    Append 607225278 to lut
+    Append 1426881987 to lut
+    Append 1925078388 to lut
+    Append 2162078206 to lut
+    Append 2614888103 to lut
+    Append 3248222580 to lut
+    Append 3835390401 to lut
+    Append 4022224774 to lut
+    Append 264347078 to lut
+    Append 604807628 to lut
+    Append 770255983 to lut
+    Append 1249150122 to lut
+    Append 1555081692 to lut
+    Append 1996064986 to lut
+    Append 2554220882 to lut
+    Append 2821834349 to lut
+    Append 2952996808 to lut
+    Append 3210313671 to lut
+    Append 3336571891 to lut
+    Append 3584528711 to lut
+    Append 113926993 to lut
+    Append 338241895 to lut
+    Append 666307205 to lut
+    Append 773529912 to lut
+    Append 1294757372 to lut
+    Append 1396182291 to lut
+    Append 1695183700 to lut
+    Append 1986661051 to lut
+    Append 2177026350 to lut
+    Append 2456956037 to lut
+    Append 2730485921 to lut
+    Append 2820302411 to lut
+    Append 3259730800 to lut
+    Append 3345764771 to lut
+    Append 3516065817 to lut
+    Append 3600352804 to lut
+    Append 4094571909 to lut
+    Append 275423344 to lut
+    Append 430227734 to lut
+    Append 506948616 to lut
+    Append 659060556 to lut
+    Append 883997877 to lut
+    Append 958139571 to lut
+    Append 1322822218 to lut
+    Append 1537002063 to lut
+    Append 1747873779 to lut
+    Append 1955562222 to lut
+    Append 2024104815 to lut
+    Append 2227730452 to lut
+    Append 2361852424 to lut
+    Append 2428436474 to lut
+    Append 2756734187 to lut
+    Append 3204031479 to lut
+    Append 3329325298 to lut
+    Return lut
+End definition
+
+Define fs bitop with x as whole number and y as whole number and lut as list of whole number returning whole number
+    Set xx to result of fs u32 with (x)
+    Set yy to result of fs u32 with (y)
+    Set out to 0
+    Set places to list of whole number (268435456, 16777216, 1048576, 65536, 4096, 256, 16, 1)
+    Set idx to 1
+    While idx is at most 8
+        Set p to item idx of places
+        Set xn to 0
+        Set p8 to p multiplied by 8
+        If xx is at least p8
+            Decrease xx by p8
+            Increase xn by 8
+        End if
+        Set p4 to p multiplied by 4
+        If xx is at least p4
+            Decrease xx by p4
+            Increase xn by 4
+        End if
+        Set p2 to p multiplied by 2
+        If xx is at least p2
+            Decrease xx by p2
+            Increase xn by 2
+        End if
+        If xx is at least p
+            Decrease xx by p
+            Increase xn by 1
+        End if
+        Set yn to 0
+        If yy is at least p8
+            Decrease yy by p8
+            Increase yn by 8
+        End if
+        If yy is at least p4
+            Decrease yy by p4
+            Increase yn by 4
+        End if
+        If yy is at least p2
+            Decrease yy by p2
+            Increase yn by 2
+        End if
+        If yy is at least p
+            Decrease yy by p
+            Increase yn by 1
+        End if
+        Set out to out plus item (xn multiplied by 16 plus yn plus 1) of lut multiplied by p
+        Increase idx by 1
+    End while
+    Return out
+End definition
+
+Define fs band with x as whole number and y as whole number and bandlut as list of whole number returning whole number
+    Return result of fs bitop with (x, y, bandlut)
+End definition
+
+Define fs bxor with x as whole number and y as whole number and xorlut as list of whole number returning whole number
+    Return result of fs bitop with (x, y, xorlut)
+End definition
+
+Define fs bor with x as whole number and y as whole number and orlut as list of whole number returning whole number
+    Return result of fs bitop with (x, y, orlut)
+End definition
+
+Define fs bnot with x as whole number and xorlut as list of whole number returning whole number
+    Return result of fs bitop with (x, 4294967295, xorlut)
+End definition
+
+Define fs shl with x as whole number and n as whole number returning whole number
+    If n is 0
+        Return result of fs u32 with (x)
+    End if
+    If n is at least 32
+        Return 0
+    End if
+    Set masked to result of fs rem with (result of fs u32 with (x), result of fs pow2 with (32 minus n))
+    Return masked multiplied by result of fs pow2 with (n)
+End definition
+
+Define fs shr with x as whole number and n as whole number returning whole number
+    If n is 0
+        Return result of fs u32 with (x)
+    End if
+    Return result of fs div with (result of fs u32 with (x), result of fs pow2 with (n))
+End definition
+
+Define fs rotr with x as whole number and n as whole number and orlut as list of whole number returning whole number
+    Set xx to result of fs u32 with (x)
+    Return result of fs bor with (result of fs shr with (xx, n), result of fs shl with (xx, 32 minus n), orlut)
+End definition
+
+Define fs uadd with x as whole number and y as whole number returning whole number
+    Return result of fs u32 with (x plus y)
+End definition
+
+
+Define fs hex char with n as whole number returning text
+    If n is 0
+        Return "0"
+    Otherwise if n is 1
+        Return "1"
+    Otherwise if n is 2
+        Return "2"
+    Otherwise if n is 3
+        Return "3"
+    Otherwise if n is 4
+        Return "4"
+    Otherwise if n is 5
+        Return "5"
+    Otherwise if n is 6
+        Return "6"
+    Otherwise if n is 7
+        Return "7"
+    Otherwise if n is 8
+        Return "8"
+    Otherwise if n is 9
+        Return "9"
+    Otherwise if n is 10
+        Return "a"
+    Otherwise if n is 11
+        Return "b"
+    Otherwise if n is 12
+        Return "c"
+    Otherwise if n is 13
+        Return "d"
+    Otherwise if n is 14
+        Return "e"
+    End if
+    Return "f"
+End definition
+
+Define fs hex u8 with n as whole number and bandlut as list of whole number returning text
+    Set v to result of fs rem with (result of fs u32 with (n), 256)
+    Set hi to result of fs div with (v, 16)
+    Set lo to result of fs rem with (v, 16)
+    Return result of fs hex char with (hi) followed by result of fs hex char with (lo)
+End definition
+
+Define fs hex u32 with n as whole number and bandlut as list of whole number returning text
+    Set out to ""
+    Set shift to 28
+    Repeat 8 times
+        Set v to result of fs band with (result of fs shr with (n, shift), 15, bandlut)
+        Set out to out followed by result of fs hex char with (v)
+        Decrease shift by 4
+    End repeat
+    Return out
+End definition
+
+Define fs hex u16 le with n as whole number and bandlut as list of whole number returning text
+    Set v to result of fs rem with (result of fs u32 with (n), 65536)
+    Set lo to result of fs rem with (v, 256)
+    Set hi to result of fs div with (v, 256)
+    Return result of fs hex u8 with (lo, bandlut) followed by result of fs hex u8 with (hi, bandlut)
+End definition
+
+Define fs hex u32 le with n as whole number and bandlut as list of whole number returning text
+    Set v to result of fs u32 with (n)
+    Set b0 to result of fs rem with (v, 256)
+    Set v to result of fs div with (v, 256)
+    Set b1 to result of fs rem with (v, 256)
+    Set v to result of fs div with (v, 256)
+    Set b2 to result of fs rem with (v, 256)
+    Set b3 to result of fs div with (v, 256)
+    Return result of fs hex u8 with (b0, bandlut) followed by result of fs hex u8 with (b1, bandlut) followed by result of fs hex u8 with (b2, bandlut) followed by result of fs hex u8 with (b3, bandlut)
+End definition
+
+
+Define fs read bytes with count as whole number returning list of whole number
+    Set out to list of whole number ()
+    Set i to 0
+    While i is below count
+        Ask "" and save the answer as b as whole number
+        Append b to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+
+Define fs crc32 with bytes as list of whole number and crclut as list of whole number and xorlut as list of whole number and bandlut as list of whole number returning whole number
+    Set crc to 4294967295
+    Set i to 1
+    Set n to length of bytes
+    While i is at most n
+        Set b to item i of bytes
+        Set mixed to result of fs bxor with (crc, b, xorlut)
+        Set idx to result of fs band with (mixed, 255, bandlut)
+        Set tval to item (idx plus 1) of crclut
+        Set oldhi to result of fs shr with (crc, 8)
+        Set crc to result of fs bxor with (tval, oldhi, xorlut)
+        Increase i by 1
+    End while
+    Return result of fs bxor with (crc, 4294967295, xorlut)
+End definition
+
+
+Define fs sha256 with bytes as list of whole number and bandlut as list of whole number and xorlut as list of whole number and orlut as list of whole number and klut as list of whole number returning text
+    Set h0 to 1779033703
+    Set h1 to 3144134277
+    Set h2 to 1013904242
+    Set h3 to 2773480762
+    Set h4 to 1359893119
+    Set h5 to 2600822924
+    Set h6 to 528734635
+    Set h7 to 1541459225
+    Set n to length of bytes
+    Set bitlen hi to 0
+    Set bitlen lo to n multiplied by 8
+    # If bitlen lo overflows u32, carry — n is modest for Flow lists so lo fits for n < 2^29
+    Set bitlen lo to result of fs u32 with (bitlen lo)
+    # Build padded message as byte list
+    Set msg to list of whole number ()
+    Set i to 1
+    While i is at most n
+        Append item i of bytes to msg
+        Increase i by 1
+    End while
+    Append 128 to msg
+    While result of fs rem with (length of msg, 64) is not 56
+        Append 0 to msg
+    End while
+    # 8-byte big-endian bit length
+    Append result of fs rem with (result of fs shr with (bitlen hi, 24), 256) to msg
+    Append result of fs rem with (result of fs shr with (bitlen hi, 16), 256) to msg
+    Append result of fs rem with (result of fs shr with (bitlen hi, 8), 256) to msg
+    Append result of fs rem with (bitlen hi, 256) to msg
+    Append result of fs rem with (result of fs shr with (bitlen lo, 24), 256) to msg
+    Append result of fs rem with (result of fs shr with (bitlen lo, 16), 256) to msg
+    Append result of fs rem with (result of fs shr with (bitlen lo, 8), 256) to msg
+    Append result of fs rem with (bitlen lo, 256) to msg
+    Set mlen to length of msg
+    Set off to 0
+    While off is below mlen
+        Set w to list of whole number ()
+        Set j to 0
+        While j is below 16
+            Set base to off plus j multiplied by 4 plus 1
+            Set b0 to item base of msg
+            Set b1 to item (base plus 1) of msg
+            Set b2 to item (base plus 2) of msg
+            Set b3 to item (base plus 3) of msg
+            Set word to b0 multiplied by 16777216 plus b1 multiplied by 65536 plus b2 multiplied by 256 plus b3
+            Append word to w
+            Increase j by 1
+        End while
+        Set i to 17
+        While i is at most 64
+            Set w15 to item (i minus 15) of w
+            Set w2 to item (i minus 2) of w
+            Set w16 to item (i minus 16) of w
+            Set w7 to item (i minus 7) of w
+            Set s0 to result of fs bxor with (result of fs bxor with (result of fs rotr with (w15, 7, orlut), result of fs rotr with (w15, 18, orlut), xorlut), result of fs shr with (w15, 3), xorlut)
+            Set s1 to result of fs bxor with (result of fs bxor with (result of fs rotr with (w2, 17, orlut), result of fs rotr with (w2, 19, orlut), xorlut), result of fs shr with (w2, 10), xorlut)
+            Set val to result of fs uadd with (result of fs uadd with (result of fs uadd with (w16, s0), w7), s1)
+            Append val to w
+            Increase i by 1
+        End while
+        Set aa to h0
+        Set bb to h1
+        Set cc to h2
+        Set dd to h3
+        Set ee to h4
+        Set ff to h5
+        Set gg to h6
+        Set hh to h7
+        Set t to 1
+        While t is at most 64
+            Set s1 to result of fs bxor with (result of fs bxor with (result of fs rotr with (ee, 6, orlut), result of fs rotr with (ee, 11, orlut), xorlut), result of fs rotr with (ee, 25, orlut), xorlut)
+            Set chv to result of fs bxor with (result of fs band with (ee, ff, bandlut), result of fs band with (result of fs bnot with (ee, xorlut), gg, bandlut), xorlut)
+            Set t1 to result of fs uadd with (result of fs uadd with (result of fs uadd with (result of fs uadd with (hh, s1), chv), item t of klut), item t of w)
+            Set s0 to result of fs bxor with (result of fs bxor with (result of fs rotr with (aa, 2, orlut), result of fs rotr with (aa, 13, orlut), xorlut), result of fs rotr with (aa, 22, orlut), xorlut)
+            Set majv to result of fs bxor with (result of fs bxor with (result of fs band with (aa, bb, bandlut), result of fs band with (aa, cc, bandlut), xorlut), result of fs band with (bb, cc, bandlut), xorlut)
+            Set t2 to result of fs uadd with (s0, majv)
+            Set hh to gg
+            Set gg to ff
+            Set ff to ee
+            Set ee to result of fs uadd with (dd, t1)
+            Set dd to cc
+            Set cc to bb
+            Set bb to aa
+            Set aa to result of fs uadd with (t1, t2)
+            Increase t by 1
+        End while
+        Set h0 to result of fs uadd with (h0, aa)
+        Set h1 to result of fs uadd with (h1, bb)
+        Set h2 to result of fs uadd with (h2, cc)
+        Set h3 to result of fs uadd with (h3, dd)
+        Set h4 to result of fs uadd with (h4, ee)
+        Set h5 to result of fs uadd with (h5, ff)
+        Set h6 to result of fs uadd with (h6, gg)
+        Set h7 to result of fs uadd with (h7, hh)
+        Increase off by 64
+    End while
+    Return result of fs hex u32 with (h0, bandlut) followed by result of fs hex u32 with (h1, bandlut) followed by result of fs hex u32 with (h2, bandlut) followed by result of fs hex u32 with (h3, bandlut) followed by result of fs hex u32 with (h4, bandlut) followed by result of fs hex u32 with (h5, bandlut) followed by result of fs hex u32 with (h6, bandlut) followed by result of fs hex u32 with (h7, bandlut)
+End definition
+
+
+Define fs str lt with sa as text and sb as text returning boolean
+    Set la to length of sa
+    Set lb to length of sb
+    Set i to 1
+    Set lim to la
+    If lb is below lim
+        Set lim to lb
+    End if
+    While i is at most lim
+        Set ba to byte i of sa
+        Set bb to byte i of sb
+        If ba is below bb
+            Return true
+        End if
+        If ba is greater than bb
+            Return false
+        End if
+        Increase i by 1
+    End while
+    Return la is below lb
+End definition
+
+Define fs find str with items as list of text and target as text returning whole number
+    Set i to 1
+    While i is at most length of items
+        If item i of items is target
+            Return i
+        End if
+        Increase i by 1
+    End while
+    Return 0
+End definition
+
+
+Define fs zip emit with names as list of text and execs as list of whole number and contents as list of text and crcs as list of whole number and sizes as list of whole number and dostime as whole number and dosdate as whole number and bandlut as list of whole number and xorlut as list of whole number returning text
+    # contents[i] is hex-encoded file body (2 hex chars per byte)
+    Set out to ""
+    Set offsets to list of whole number ()
+    Set n to length of names
+    Set i to 1
+    Set offset to 0
+    While i is at most n
+        Append offset to offsets
+        Set name to item i of names
+        Set namelen to length of name
+        Set size to item i of sizes
+        Set crc to item i of crcs
+        Set exec flag to item i of execs
+        Set body hex to item i of contents
+        # Local file header
+        Set out to out followed by "504b0304"
+        Set out to out followed by result of fs hex u16 le with (20, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dostime, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dosdate, bandlut)
+        Set out to out followed by result of fs hex u32 le with (crc, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u16 le with (namelen, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        # filename bytes
+        Set c to 1
+        While c is at most namelen
+            Set out to out followed by result of fs hex u8 with (byte c of name, bandlut)
+            Increase c by 1
+        End while
+        Set out to out followed by body hex
+        Set offset to offset plus 30 plus namelen plus size
+        Increase i by 1
+    End while
+    Set cd offset to offset
+    Set i to 1
+    While i is at most n
+        Set name to item i of names
+        Set namelen to length of name
+        Set size to item i of sizes
+        Set crc to item i of crcs
+        Set exec flag to item i of execs
+        Set local off to item i of offsets
+        # Central directory header
+        Set out to out followed by "504b0102"
+        Set out to out followed by result of fs hex u16 le with (788, bandlut)
+        Set out to out followed by result of fs hex u16 le with (20, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dostime, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dosdate, bandlut)
+        Set out to out followed by result of fs hex u32 le with (crc, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u16 le with (namelen, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        # external attr: Unix mode << 16
+        If exec flag is 1
+            Set mode to 33261
+        Otherwise
+            Set mode to 33188
+        End if
+        Set out to out followed by result of fs hex u32 le with (mode multiplied by 65536, bandlut)
+        Set out to out followed by result of fs hex u32 le with (local off, bandlut)
+        Set c to 1
+        While c is at most namelen
+            Set out to out followed by result of fs hex u8 with (byte c of name, bandlut)
+            Increase c by 1
+        End while
+        Set offset to offset plus 46 plus namelen
+        Increase i by 1
+    End while
+    Set cd size to offset minus cd offset
+    # EOCD
+    Set out to out followed by "504b0506"
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (n, bandlut)
+    Set out to out followed by result of fs hex u16 le with (n, bandlut)
+    Set out to out followed by result of fs hex u32 le with (cd size, bandlut)
+    Set out to out followed by result of fs hex u32 le with (cd offset, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Return out
+End definition
+
+
+Define fs zip lfh with name as text and crc as whole number and size as whole number and dostime as whole number and dosdate as whole number and bandlut as list of whole number returning text
+    Set namelen to length of name
+    Set out to "504b0304"
+    Set out to out followed by result of fs hex u16 le with (20, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (dostime, bandlut)
+    Set out to out followed by result of fs hex u16 le with (dosdate, bandlut)
+    Set out to out followed by result of fs hex u32 le with (crc, bandlut)
+    Set out to out followed by result of fs hex u32 le with (size, bandlut)
+    Set out to out followed by result of fs hex u32 le with (size, bandlut)
+    Set out to out followed by result of fs hex u16 le with (namelen, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set c to 1
+    While c is at most namelen
+        Set out to out followed by result of fs hex u8 with (byte c of name, bandlut)
+        Increase c by 1
+    End while
+    Return out
+End definition
+
+Define fs zip tail with names as list of text and execs as list of whole number and crcs as list of whole number and sizes as list of whole number and dostime as whole number and dosdate as whole number and bandlut as list of whole number returning text
+    Set out to ""
+    Set offsets to list of whole number ()
+    Set n to length of names
+    Set i to 1
+    Set offset to 0
+    While i is at most n
+        Append offset to offsets
+        Set name to item i of names
+        Set namelen to length of name
+        Set size to item i of sizes
+        Set offset to offset plus 30 plus namelen plus size
+        Increase i by 1
+    End while
+    Set cd offset to offset
+    Set i to 1
+    While i is at most n
+        Set name to item i of names
+        Set namelen to length of name
+        Set size to item i of sizes
+        Set crc to item i of crcs
+        Set exec flag to item i of execs
+        Set local off to item i of offsets
+        Set out to out followed by "504b0102"
+        Set out to out followed by result of fs hex u16 le with (788, bandlut)
+        Set out to out followed by result of fs hex u16 le with (20, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dostime, bandlut)
+        Set out to out followed by result of fs hex u16 le with (dosdate, bandlut)
+        Set out to out followed by result of fs hex u32 le with (crc, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u32 le with (size, bandlut)
+        Set out to out followed by result of fs hex u16 le with (namelen, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        Set out to out followed by result of fs hex u16 le with (0, bandlut)
+        If exec flag is 1
+            Set mode to 33261
+        Otherwise
+            Set mode to 33188
+        End if
+        Set out to out followed by result of fs hex u32 le with (mode multiplied by 65536, bandlut)
+        Set out to out followed by result of fs hex u32 le with (local off, bandlut)
+        Set c to 1
+        While c is at most namelen
+            Set out to out followed by result of fs hex u8 with (byte c of name, bandlut)
+            Increase c by 1
+        End while
+        Set offset to offset plus 46 plus namelen
+        Increase i by 1
+    End while
+    Set cd size to offset minus cd offset
+    Set out to out followed by "504b0506"
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Set out to out followed by result of fs hex u16 le with (n, bandlut)
+    Set out to out followed by result of fs hex u16 le with (n, bandlut)
+    Set out to out followed by result of fs hex u32 le with (cd size, bandlut)
+    Set out to out followed by result of fs hex u32 le with (cd offset, bandlut)
+    Set out to out followed by result of fs hex u16 le with (0, bandlut)
+    Return out
+End definition
+
+Define fs bytes hex with bytes as list of whole number and bandlut as list of whole number returning text
+    Set out to ""
+    Set i to 1
+    While i is at most length of bytes
+        Set out to out followed by result of fs hex u8 with (item i of bytes, bandlut)
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+
+Set bandlut to result of fs mkband
+Set xorlut to result of fs mkxor
+Set orlut to result of fs mkor
+Set crclut to result of fs mkcrc
+Set klut to result of fs mkk
+
+Ask "" and save the answer as cmd as text
+
+If cmd is "sha256"
+    Ask "" and save the answer as cnt as whole number
+    Set bytes to result of fs read bytes with (cnt)
+    Set dig to result of fs sha256 with (bytes, bandlut, xorlut, orlut, klut)
+    Say "FLOWSDK_SHA256:" followed by dig
+    Halt
+End if
+
+If cmd is "crc32"
+    Ask "" and save the answer as cnt as whole number
+    Set bytes to result of fs read bytes with (cnt)
+    Set c to result of fs crc32 with (bytes, crclut, xorlut, bandlut)
+    Say "FLOWSDK_CRC32:" followed by c
+    Halt
+End if
+
+If cmd is "manifest"
+    Ask "" and save the answer as fcnt as whole number
+    Set paths to list of text ()
+    Set digs to list of text ()
+    Set fi to 0
+    While fi is below fcnt
+        Ask "" and save the answer as path as text
+        Ask "" and save the answer as cnt as whole number
+        Set bytes to result of fs read bytes with (cnt)
+        Set dig to result of fs sha256 with (bytes, bandlut, xorlut, orlut, klut)
+        # insertion sort by path
+        Set inserted to 0
+        Set new paths to list of text ()
+        Set new digs to list of text ()
+        Set j to 1
+        While j is at most length of paths
+            If inserted is 0
+                If result of fs str lt with (path, item j of paths)
+                    Append path to new paths
+                    Append dig to new digs
+                    Set inserted to 1
+                End if
+            End if
+            Append item j of paths to new paths
+            Append item j of digs to new digs
+            Increase j by 1
+        End while
+        If inserted is 0
+            Append path to new paths
+            Append dig to new digs
+        End if
+        Set paths to new paths
+        Set digs to new digs
+        Increase fi by 1
+    End while
+    Say "FLOWSDK_MANIFEST_BEGIN"
+    Set j to 1
+    While j is at most length of paths
+        Say item j of digs followed by "  " followed by item j of paths
+        Increase j by 1
+    End while
+    Say "FLOWSDK_MANIFEST_END"
+    Halt
+End if
+
+If cmd is "verify"
+    Say "FLOWSDK_ERR:Use verify-files command"
+    Halt
+End if
+
+If cmd is "verify-files"
+    # Simpler verify protocol:
+    # <expected_count>
+    # repeated expected: <digest> then <path>
+    # <actual_count>
+    # repeated actual: <path> <byte_count> <bytes...>
+    Ask "" and save the answer as ecnt as whole number
+    Set epaths to list of text ()
+    Set edigs to list of text ()
+    Set ei to 0
+    While ei is below ecnt
+        Ask "" and save the answer as ed as text
+        Ask "" and save the answer as ep as text
+        Append ed to edigs
+        Append ep to epaths
+        Increase ei by 1
+    End while
+    Ask "" and save the answer as acnt as whole number
+    Set seen to list of text ()
+    Set ai to 0
+    While ai is below acnt
+        Ask "" and save the answer as ap as text
+        Ask "" and save the answer as cnt as whole number
+        Set bytes to result of fs read bytes with (cnt)
+        Set dig to result of fs sha256 with (bytes, bandlut, xorlut, orlut, klut)
+        Set idx to result of fs find str with (epaths, ap)
+        If idx is 0
+            Say "FLOWSDK_ERR:Unexpected file " followed by ap
+            Halt
+        End if
+        If item idx of edigs is not dig
+            Say "FLOWSDK_ERR:Checksum mismatch for " followed by ap
+            Halt
+        End if
+        Append ap to seen
+        Increase ai by 1
+    End while
+    If length of seen is not length of epaths
+        Say "FLOWSDK_ERR:Missing files"
+        Halt
+    End if
+    Set si to 1
+    While si is at most length of epaths
+        If result of fs find str with (seen, item si of epaths) is 0
+            Say "FLOWSDK_ERR:Missing file " followed by item si of epaths
+            Halt
+        End if
+        Increase si by 1
+    End while
+    Say "FLOWSDK_VERIFY_OK:" followed by length of epaths
+    Halt
+End if
+
+If cmd is "zip"
+    Ask "" and save the answer as dostime as whole number
+    Ask "" and save the answer as dosdate as whole number
+    Ask "" and save the answer as fcnt as whole number
+    Set names to list of text ()
+    Set execs to list of whole number ()
+    Set contents to list of text ()
+    Set crcs to list of whole number ()
+    Set sizes to list of whole number ()
+    # Read all, then sort by name
+    Set raw names to list of text ()
+    Set raw execs to list of whole number ()
+    Set raw bodies to list of text ()
+    Set raw crcs to list of whole number ()
+    Set raw sizes to list of whole number ()
+    Set fi to 0
+    While fi is below fcnt
+        Ask "" and save the answer as arcname as text
+        Ask "" and save the answer as exec flag as whole number
+        Ask "" and save the answer as cnt as whole number
+        Set bytes to result of fs read bytes with (cnt)
+        Set crc to result of fs crc32 with (bytes, crclut, xorlut, bandlut)
+        Set body to result of fs bytes hex with (bytes, bandlut)
+        Append arcname to raw names
+        Append exec flag to raw execs
+        Append body to raw bodies
+        Append crc to raw crcs
+        Append cnt to raw sizes
+        Increase fi by 1
+    End while
+    # Insertion sort by arcname
+    Set i to 1
+    While i is at most length of raw names
+        Set nm to item i of raw names
+        Set ex to item i of raw execs
+        Set bd to item i of raw bodies
+        Set cr to item i of raw crcs
+        Set sz to item i of raw sizes
+        Set inserted to 0
+        Set nn to list of text ()
+        Set ne to list of whole number ()
+        Set nb to list of text ()
+        Set nc to list of whole number ()
+        Set ns to list of whole number ()
+        Set j to 1
+        While j is at most length of names
+            If inserted is 0
+                If result of fs str lt with (nm, item j of names)
+                    Append nm to nn
+                    Append ex to ne
+                    Append bd to nb
+                    Append cr to nc
+                    Append sz to ns
+                    Set inserted to 1
+                End if
+            End if
+            Append item j of names to nn
+            Append item j of execs to ne
+            Append item j of contents to nb
+            Append item j of crcs to nc
+            Append item j of sizes to ns
+            Increase j by 1
+        End while
+        If inserted is 0
+            Append nm to nn
+            Append ex to ne
+            Append bd to nb
+            Append cr to nc
+            Append sz to ns
+        End if
+        Set names to nn
+        Set execs to ne
+        Set contents to nb
+        Set crcs to nc
+        Set sizes to ns
+        Increase i by 1
+    End while
+    Set zip hex to result of fs zip emit with (names, execs, contents, crcs, sizes, dostime, dosdate, bandlut, xorlut)
+    Say "FLOWSDK_ZIP_HEX_BEGIN"
+    Say zip hex
+    Say "FLOWSDK_ZIP_HEX_END"
+    Halt
+End if
+
+
+If cmd is "manifest-digests"
+    Ask "" and save the answer as fcnt as whole number
+    Set paths to list of text ()
+    Set digs to list of text ()
+    Set fi to 0
+    While fi is below fcnt
+        Ask "" and save the answer as path as text
+        Ask "" and save the answer as dig as text
+        Set inserted to 0
+        Set new paths to list of text ()
+        Set new digs to list of text ()
+        Set j to 1
+        While j is at most length of paths
+            If inserted is 0
+                If result of fs str lt with (path, item j of paths)
+                    Append path to new paths
+                    Append dig to new digs
+                    Set inserted to 1
+                End if
+            End if
+            Append item j of paths to new paths
+            Append item j of digs to new digs
+            Increase j by 1
+        End while
+        If inserted is 0
+            Append path to new paths
+            Append dig to new digs
+        End if
+        Set paths to new paths
+        Set digs to new digs
+        Increase fi by 1
+    End while
+    Say "FLOWSDK_MANIFEST_BEGIN"
+    Set j to 1
+    While j is at most length of paths
+        Say item j of digs followed by "  " followed by item j of paths
+        Increase j by 1
+    End while
+    Say "FLOWSDK_MANIFEST_END"
+    Halt
+End if
+
+If cmd is "verify-digests"
+    Ask "" and save the answer as ecnt as whole number
+    Set epaths to list of text ()
+    Set edigs to list of text ()
+    Set ei to 0
+    While ei is below ecnt
+        Ask "" and save the answer as ed as text
+        Ask "" and save the answer as ep as text
+        Append ed to edigs
+        Append ep to epaths
+        Increase ei by 1
+    End while
+    Ask "" and save the answer as acnt as whole number
+    Set seen to list of text ()
+    Set ai to 0
+    While ai is below acnt
+        Ask "" and save the answer as ap as text
+        Ask "" and save the answer as dig as text
+        Set idx to result of fs find str with (epaths, ap)
+        If idx is 0
+            Say "FLOWSDK_ERR:Unexpected file " followed by ap
+            Halt
+        End if
+        If item idx of edigs is not dig
+            Say "FLOWSDK_ERR:Checksum mismatch for " followed by ap
+            Halt
+        End if
+        Append ap to seen
+        Increase ai by 1
+    End while
+    If length of seen is not length of epaths
+        Say "FLOWSDK_ERR:Missing files"
+        Halt
+    End if
+    Set si to 1
+    While si is at most length of epaths
+        If result of fs find str with (seen, item si of epaths) is 0
+            Say "FLOWSDK_ERR:Missing file " followed by item si of epaths
+            Halt
+        End if
+        Increase si by 1
+    End while
+    Say "FLOWSDK_VERIFY_OK:" followed by length of epaths
+    Halt
+End if
+
+If cmd is "zip-stream"
+    Ask "" and save the answer as dostime as whole number
+    Ask "" and save the answer as dosdate as whole number
+    Ask "" and save the answer as fcnt as whole number
+    Set names to list of text ()
+    Set execs to list of whole number ()
+    Set sizes to list of whole number ()
+    Set crcs to list of whole number ()
+    Set fi to 0
+    While fi is below fcnt
+        Ask "" and save the answer as nm as text
+        Ask "" and save the answer as ex as whole number
+        Ask "" and save the answer as sz as whole number
+        Ask "" and save the answer as cr as whole number
+        Set inserted to 0
+        Set nn to list of text ()
+        Set ne to list of whole number ()
+        Set ns to list of whole number ()
+        Set nc to list of whole number ()
+        Set j to 1
+        While j is at most length of names
+            If inserted is 0
+                If result of fs str lt with (nm, item j of names)
+                    Append nm to nn
+                    Append ex to ne
+                    Append sz to ns
+                    Append cr to nc
+                    Set inserted to 1
+                End if
+            End if
+            Append item j of names to nn
+            Append item j of execs to ne
+            Append item j of sizes to ns
+            Append item j of crcs to nc
+            Increase j by 1
+        End while
+        If inserted is 0
+            Append nm to nn
+            Append ex to ne
+            Append sz to ns
+            Append cr to nc
+        End if
+        Set names to nn
+        Set execs to ne
+        Set sizes to ns
+        Set crcs to nc
+        Increase fi by 1
+    End while
+    Set i to 1
+    While i is at most length of names
+        Set lfh hex to result of fs zip lfh with (item i of names, item i of crcs, item i of sizes, dostime, dosdate, bandlut)
+        Say "FLOWSDK_ZIP_LFH:" followed by item i of names followed by ":" followed by lfh hex
+        Increase i by 1
+    End while
+    Set tail hex to result of fs zip tail with (names, execs, crcs, sizes, dostime, dosdate, bandlut)
+    Say "FLOWSDK_ZIP_TAIL:" followed by tail hex
+    Halt
+End if
+
+Say "FLOWSDK_ERR:Unknown command " followed by cmd
+

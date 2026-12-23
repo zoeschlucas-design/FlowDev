@@ -34,6 +34,11 @@ jobs:
           npm test
           npm run package
       - run: python sdk/package.py --verify
+      - name: Build and verify SDK without Python/Node (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sh sdk/build-sdk.sh --verify --out-dir target/sdk-pure-flow
+          sh sdk/clean-install-test.sh --bundle target/sdk-pure-flow/Flow-1.0.0-x86_64-unknown-linux-gnu.zip
       - name: Build and verify Windows installer (Windows 10 / 11)
         if: runner.os == 'Windows'
         shell: pwsh
