@@ -1,5 +1,5 @@
 use super::*;
-use std::rc::Rc;
+use std::sync::Arc;
 #[derive(Debug, PartialEq, Eq, Copy, Clone)]
 pub enum Ty {
     Whole,
@@ -43,8 +43,8 @@ impl Ty {
 pub enum Value {
     Whole(i64),
     Decimal(i64),
-    Text(Rc<str>),
-    List(Ty, Rc<Vec<Value>>),
+    Text(Arc<str>),
+    List(Ty, Arc<Vec<Value>>),
     Boolean(bool),
     Nothing,
 }

@@ -106,3 +106,7 @@ The SDK includes a [package version selector written in Flow](docs/PACKAGES.md#c
 ## Reusable Flow libraries
 
 Try `flow compose stdlib/demos/trajectory.flow stdlib/FlowPhysics.flow -o trajectory.flow`, then `flow trajectory.flow`. See the [source library guide](stdlib/README.md) for bounds checking, statistics and motion calculations.
+
+## Generic algorithms and parallel records
+
+Use `flow specialize` to create checked, reusable Flow code from a typed template. Run independent input records across CPU threads with `flow parallel` or `flowvm parallel`. See [examples and limits](stdlib/README.md#generic-algorithms).

@@ -23,6 +23,7 @@ struct Vm<'a> {
     input: &'a mut dyn BufRead,
     output: &'a mut dyn Write,
     debug: Option<debug::Debugger>,
+    cancelled: Option<&'a std::sync::atomic::AtomicBool>,
     steps: u64,
     calls: usize,
     depth: usize,
@@ -39,6 +40,13 @@ impl Vm<'_> {
         Ok(())
     }
     fn tick(&mut self, p: Pos) -> Run<()> {
+        if self.steps & 255 == 0
+            && self
+                .cancelled
+                .is_some_and(|flag| flag.load(std::sync::atomic::Ordering::Relaxed))
+        {
+            return Err(Stop::Halt);
+        }
         self.steps = self
             .steps
             .checked_sub(1)
@@ -139,7 +147,7 @@ impl Vm<'_> {
                 for item in items {
                     vs.push(self.eval(item, env)?.widen(*t, item.p)?)
                 }
-                Value::List(e.ty.unwrap(), std::rc::Rc::new(vs))
+                Value::List(e.ty.unwrap(), std::sync::Arc::new(vs))
             }
             Kind::Length(list) => {
                 let Value::List(_, vs) = self.eval(list, env)? else {
@@ -203,13 +211,13 @@ impl Vm<'_> {
                         unreachable!()
                     };
                     let value = value.widen(t.element(*p)?, e.p)?;
-                    let copies = if std::rc::Rc::strong_count(vs) > 1 {
+                    let copies = if std::sync::Arc::strong_count(vs) > 1 {
                         vs.len()
                     } else {
                         0
                     };
                     self.charge_items(*p, 1 + copies)?;
-                    std::rc::Rc::make_mut(vs).push(value)
+                    std::sync::Arc::make_mut(vs).push(value)
                 }
                 Stmt::Say(e) => {
                     let v = self.eval(e, env)?;
@@ -288,14 +296,24 @@ pub fn run(typed: check::Typed, input: impl BufRead, output: impl Write, steps: 
 }
 pub fn execute(
     typed: check::Typed,
+    input: impl BufRead,
+    output: impl Write,
+    steps: u64,
+    debug: bool,
+) -> Res<()> {
+    run_program(&typed.into_program(), input, output, steps, debug, None)
+}
+pub(super) fn run_program(
+    program: &Program,
     mut input: impl BufRead,
     mut output: impl Write,
     steps: u64,
     debug: bool,
+    cancelled: Option<&std::sync::atomic::AtomicBool>,
 ) -> Res<()> {
-    let program = typed.into_program();
     let mut vm = Vm {
-        debug: debug.then(|| debug::Debugger::new(&program)),
+        cancelled,
+        debug: debug.then(|| debug::Debugger::new(program)),
         defs: &program.defs,
         input: &mut input,
         output: &mut output,

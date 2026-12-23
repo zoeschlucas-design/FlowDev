@@ -5,6 +5,7 @@ mod compose;
 mod editor;
 mod lexer;
 mod native;
+mod parallel;
 mod parser;
 mod runtime;
 mod value;
@@ -33,6 +34,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     } else {
         false
     };
+    if !runtime_only && args.first().is_some_and(|s| s == "specialize") {
+        return parser::specialize::run(&args[1..], collections);
+    }
     if !runtime_only && args.first().is_some_and(|s| s == "compose") {
         return compose::run(&args[1..], collections);
     }
@@ -96,6 +100,22 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .ok_or("Expected an unsigned step budget")?;
         args.drain(i..=i + 1);
     }
+    let jobs = if args.first().is_some_and(|x| x == "parallel") && args.len() > 1 {
+        let [_, _, flag, n] = args.as_slice() else {
+            return Err(parallel::USAGE.into());
+        };
+        if flag != "--jobs" {
+            return Err(parallel::USAGE.into());
+        }
+        Some(
+            n.parse::<usize>()
+                .ok()
+                .filter(|v| (1..=8).contains(v))
+                .ok_or(parallel::USAGE)?,
+        )
+    } else {
+        None
+    };
     let mut optimize = true;
     if args.first().is_some_and(|s| s == "native") && args.last().is_some_and(|s| s == "--no-opt") {
         args.pop();
@@ -123,6 +143,7 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     let list = args.first().is_some_and(|x| x == "disassemble");
     let mut output = None;
     let (path, check) = match &args[..] {
+        [_,src,_,_] if jobs.is_some()=>(src,false),
         [_,_,src,_,_] if native.is_some()=>(src,false),
         [a] if a == "--version" => {
             println!(
@@ -157,6 +178,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         if check {
             return Ok(());
         }
+        if let Some(workers) = jobs {
+            return parallel::run(typed, workers, budget, path, "");
+        }
         return runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
             .map_err(|e| e.render(path, ""));
     }
@@ -180,6 +204,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         compile(source)
     })
     .map_err(|e| e.render(path, source))?;
+    if let Some(workers) = jobs {
+        return parallel::run(typed, workers, budget, path, source);
+    }
     if debug {
         return runtime::execute(typed, io::stdin().lock(), io::stdout().lock(), budget, true)
             .map_err(|e| e.render(path, source));

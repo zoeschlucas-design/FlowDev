@@ -1,0 +1,17 @@
+# Bind element to any Flow scalar. The caller keeps its original list.
+Define reversed with values as list of element returning list of element
+    Set output values to list of element ()
+    Set cursor to length of values
+    Repeat length of values times
+        Append item cursor of values to output values
+        Decrease cursor by 1
+    End repeat
+    Return output values
+End definition
+
+Define choose with condition as boolean and preferred as element and fallback as element returning element
+    If condition
+        Return preferred
+    End if
+    Return fallback
+End definition

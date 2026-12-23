@@ -42,6 +42,17 @@ def verify_archive(bundle):
                                   capture_output=True, input=stdin, timeout=15).stdout
 
         lib = sdk / "stdlib"
+        run("flow", "--collections", "specialize", lib / "FlowSequence.flowtemplate",
+            "element=text", "-o", "sequence.flow")
+        run("flow", "--collections", "compose", lib / "demos/reverse.flow",
+            "sequence.flow", "-o", "reverse.flow")
+        run("flow", "--collections", "build", "reverse.flow")
+        if run("flowvm", "reverse.flowb") != b"Jo\nLucas\nAda\n":
+            raise RuntimeError("Sequence specialization failed")
+        run("flow", "build", lib / "demos/squares.flow", "-o", "squares.flowb")
+        if run("flowvm", "parallel", "squares.flowb", "--jobs", "2",
+               stdin=b"2\n-3\n") != b"Input\n2 squared = 4\nInput\n-3 squared = 9\n":
+            raise RuntimeError("Parallel record processing failed")
         for demo, sources, flags, expected in [
             ("gauge", ["FlowCore"], [], b"false\n100\n"),
             ("statistics", ["FlowCore", "FlowMath"], ["--collections"], b"18\n4.5\n11\n"),

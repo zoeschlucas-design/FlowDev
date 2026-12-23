@@ -1,8 +1,10 @@
 pub mod format;
+pub(crate) mod specialize;
 use super::*;
 use lexer::Token;
 use vocabulary::registry;
 struct Line<'a> {
+    bindings: Option<&'a specialize::Bindings>,
     tokens: &'a [Token],
     i: usize,
     end: usize,
@@ -12,6 +14,7 @@ struct Line<'a> {
 impl<'a> Line<'a> {
     fn new(tokens: &'a [Token], collections: bool) -> Self {
         Self {
+            bindings: None,
             tokens,
             i: 0,
             end: tokens.len() - 1,
@@ -98,6 +101,12 @@ impl<'a> Line<'a> {
             ("nothing", Ty::Nothing),
         ] {
             if self.take(word) {
+                return if list { ty.list(self.t().p) } else { Ok(ty) };
+            }
+        }
+        if let Some(bindings) = self.bindings {
+            if let Some(ty) = bindings.resolve(self.t()) {
+                self.i += 1;
                 return if list { ty.list(self.t().p) } else { Ok(ty) };
             }
         }
@@ -296,18 +305,20 @@ impl<'a> Line<'a> {
         Ok(Stmt::Set(name, ty, e))
     }
 }
-struct Parser {
+struct Parser<'a> {
+    bindings: Option<&'a specialize::Bindings>,
     collections: bool,
     lines: Vec<Vec<Token>>,
     i: usize,
     defs: HashMap<String, Def>,
     order: Vec<String>,
 }
-impl Parser {
+impl Parser<'_> {
     fn block(&mut self, depth: usize) -> Res<Block> {
         let mut body = vec![];
         while let Some(tokens) = self.lines.get(self.i) {
             let mut l = Line::new(tokens, self.collections);
+            l.bindings = self.bindings;
             let p = l.t().p;
             if depth > 64 || tokens.len() > 257 {
                 return Err(p.err(
@@ -418,6 +429,7 @@ impl Parser {
                             break;
                         };
                         let mut marker = Line::new(tokens, self.collections);
+                        marker.bindings = self.bindings;
                         let (s, kind) = marker.lookup();
                         if !matches!(kind, "else" | "elseif") {
                             break;
@@ -490,6 +502,7 @@ impl Parser {
         let error = |pos: Pos| pos.err(1003, format!("Expected '{phrase}'"));
         let tokens = self.lines.get(self.i).ok_or_else(|| error(p))?;
         let mut l = Line::new(tokens, self.collections);
+        l.bindings = self.bindings;
         if !l.take(phrase) {
             return Err(error(l.t().p));
         }
@@ -499,7 +512,15 @@ impl Parser {
     }
 }
 pub fn parse(lines: Vec<Vec<Token>>, collections: bool) -> Res<Program> {
+    parse_bound(lines, collections, None)
+}
+fn parse_bound(
+    lines: Vec<Vec<Token>>,
+    collections: bool,
+    bindings: Option<&specialize::Bindings>,
+) -> Res<Program> {
     let mut parser = Parser {
+        bindings,
         collections,
         lines,
         i: 0,

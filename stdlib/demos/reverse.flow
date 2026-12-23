@@ -1,0 +1,7 @@
+Set names to list of text ("Ada", "Lucas", "Jo")
+Set backwards to result of reversed with (names)
+Set cursor to 1
+Repeat length of backwards times
+    Say item cursor of backwards
+    Increment cursor by 1
+End repeat

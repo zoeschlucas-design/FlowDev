@@ -1,1 +1,1 @@
-Flow v0.1-dev | FlowCore, FlowMath and FlowPhysics source libraries, FlowB compatibility and offline SDK.
+Flow v0.1-dev | Generic source templates, ordered parallel execution, FlowVM, offline SDK and VS Code.
