@@ -25,6 +25,7 @@ jobs:
       - run: cargo build --release --locked
       - run: python sdk/benchmark-packages.py
       - run: python sdk/benchmark-native.py
+      - run: node tests/wasm.mjs
       - run: cargo test --release --lib benchmark -- --ignored --nocapture --test-threads=1
       - working-directory: editors/vscode
         run: |

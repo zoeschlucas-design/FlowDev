@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 26 of 50 checkpoints · 52% · █████████████░░░░░░░░░░░░
+**Broad roadmap** · 27 of 50 checkpoints · 54% · █████████████▌░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -17,7 +17,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
-| Additional targets | Second native ABI and cross-compilation (Linux and Windows x64) | WebAssembly, embedded target, freestanding target | 2/5 |
+| Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
 | Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
 | Self-hosting | — | Flow-written tool, Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 0/5 |
 
@@ -86,7 +86,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | macOS x86-64 and ARM64 | Implemented | P0 | Cross-linked development binaries. macos-latest passed SDK installation at d1c4663. Separate checks for both distributed archives and signing pending. |
 | Servers and cloud hosts | Planned | P2 | Validate headless deployments, observability and isolation |
 | Android and iOS | Planned | P3 | Mobile ABI, lifecycle, sandbox and signing |
-| Browsers and WebAssembly | Planned | P2 | Wasm backend, host imports and browser integration |
+| Browsers and WebAssembly | Tested | P2 | Import-free scalar backend tested in Node. Browser runner supplied, browser compatibility checks pending. |
 | x86, ARM, ARM64 and RISC-V native Flow targets | Planned | P2 | ABI-specific lowering, hardware or emulator tests |
 | Microcontrollers, embedded and bare metal | Planned | P3 | Freestanding startup, no-heap profile, interrupts and linker scripts |
 | GPU, NPU, FPGA and specialized accelerators | Planned | P3 | Restricted kernels, memory transfer, device-specific verification |

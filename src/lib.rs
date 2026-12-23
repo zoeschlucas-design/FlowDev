@@ -8,6 +8,7 @@ mod parser;
 mod runtime;
 mod value;
 mod vocabulary;
+mod wasm;
 use std::collections::HashMap;
 use std::io::{self, Write};
 use value::*;
@@ -112,6 +113,7 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     } else {
         None
     };
+    let wasm = !runtime_only && args.first().is_some_and(|s| s == "wasm");
     let debug = !runtime_only && args.len() == 2 && args[0] == "debug";
     let build = !runtime_only && args.first().is_some_and(|x| x == "build");
     let list = args.first().is_some_and(|x| x == "disassemble");
@@ -126,15 +128,16 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             );
             return Ok(());
         }
+        [_,src,flag,dest] if wasm && flag=="-o"=>{output=Some(dest);(src,false)},
         [_,src,flag,dest] if build && flag=="-o"=>{output=Some(dest);(src,false)},
         [_,path] if build||list => (path,false),
         [a] if a != "run" && a != "check" => (a, false),
         [_,b] if format || debug =>(b,false),
         [a, b] if a == "check" || a == "run" => (b, a == "check"),
-        _ => return Err("Usage: flow [run|check|format|debug|disassemble] FILE [--budget N], flow build FILE [-o OUT.flowb], or flow --version".into()),
+        _ => return Err("Usage: flow [run|check|format|debug|disassemble] FILE [--budget N], flow build FILE [-o OUT.flowb], flow wasm FILE -o OUT.wasm, or flow --version".into()),
     };
     if list || path.ends_with(".flowb") {
-        if build || format || debug {
+        if build || format || debug || wasm {
             return Err("This command expects a .flow source file".into());
         }
         let mut image = Vec::new();
@@ -193,6 +196,16 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     if debug {
         return runtime::execute(typed, io::stdin().lock(), io::stdout().lock(), budget, true)
             .map_err(|e| e.render(path, source));
+    }
+    if wasm {
+        let dest = output.ok_or("Usage: flow wasm FILE -o OUT.wasm")?;
+        if !dest.ends_with(".wasm") {
+            return Err("Expected a .wasm destination".into());
+        }
+        let data = wasm::compile(typed, budget).map_err(|e| e.render(path, source))?;
+        return std::fs::File::create_new(dest)
+            .and_then(|mut file| file.write_all(&data))
+            .map_err(|e| format!("{dest}: {e}"));
     }
     if let Some((target, dest)) = native {
         let data =

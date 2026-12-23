@@ -96,3 +96,7 @@ Run `flow format examples/balance.flow` to print a formatted copy without execut
 ### Source debugging
 
 Open a saved program in [VS Code](editors/vscode/README.md), set a breakpoint on a statement and press F5. The adapter uses `flow debug FILE`. For a terminal session try `flow debug examples/hello.flow`. The runtime pauses before the first statement. Enter `step`, `next`, `out`, `go` or `quit`. Resume commands replace the current breakpoint list, so use e.g. `go 5 9` to stop at lines 5 and 9. The private debug records go to stderr and program output goes to stdout.
+
+## WebAssembly preview
+
+Run `flow wasm examples/balance.flow -o balance.wasm`. Open [the offline runner](sdk/wasm-runner.html) in a browser and select the file. The [WebAssembly guide](docs/WASM.md) describes the supported subset, resource limits and host interface.
