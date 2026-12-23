@@ -42,6 +42,19 @@ def verify_archive(bundle):
                                   capture_output=True, input=stdin, timeout=15).stdout
 
         lib = sdk / "stdlib"
+        run("flow", "tasks", lib / "tasks/report.flowtasks", "--jobs", "2",
+            "--read", f"readings={lib / 'tasks/readings.txt'}", "--create", "report=final.txt")
+        if (work / "final.txt").read_bytes() != b"Opening balance\nAmount received\nClosing balance: 55.25\n":
+            raise RuntimeError("FlowIO report failed")
+        for grants in ([], ["--read", f"readings={lib / 'tasks/readings.txt'}"],
+                       ["--read", f"readings={lib / 'tasks/readings.txt'}", "--create", "report=final.txt"]):
+            try:
+                run("flowvm", "tasks", lib / "tasks/report.flowtasks", "--jobs", "2", *grants)
+            except subprocess.CalledProcessError as error:
+                if error.stdout or not error.stderr:
+                    raise RuntimeError("Expected an isolated FlowIO diagnostic") from error
+            else:
+                raise RuntimeError("FlowIO permitted missing grants or overwrite")
         for tool in ("flow", "flowvm"):
             result = run(tool, "tasks", lib / "tasks/invoice.flowtasks", "--jobs", "2")
             if result != b"Parts\nLabor\nInvoice total: 127.5\n":

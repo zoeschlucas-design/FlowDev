@@ -280,3 +280,89 @@ fn tasks_preflight_rejects_malformed_plans_before_execution() {
         assert!(!String::from_utf8_lossy(&r.stderr).contains("F3002"));
     }
 }
+
+#[test]
+fn flow_io_requires_exact_grants_and_preserves_existing_files() {
+    let d = Temp::new("grants");
+    for file in ["report.flowtasks", "report.flow", "readings.txt"] {
+        fs::copy(format!("stdlib/tasks/{file}"), d.0.join(file)).unwrap();
+    }
+    let dest = d.0.join("report file.txt");
+    let base = ["tasks", "report.flowtasks", "--jobs", "2"];
+    let read = "readings=readings.txt";
+    let create = "report=report file.txt";
+    for grants in [
+        vec![],
+        vec!["--read", read],
+        vec!["--create", create],
+        vec!["--read", "wrong=readings.txt", "--create", create],
+        vec!["--read", read, "--read", create],
+        vec!["--read", read, "--read", read, "--create", create],
+        vec![
+            "--read",
+            read,
+            "--create",
+            create,
+            "--read",
+            "unused=readings.txt",
+        ],
+        vec![
+            "--read",
+            read,
+            "--create",
+            create,
+            "--create",
+            "copy=other.txt",
+        ],
+    ] {
+        let args = [base.as_slice(), grants.as_slice()].concat();
+        let r = d.run(FLOW, &args, "");
+        assert!(
+            !r.status.success() && r.stdout.is_empty() && !r.stderr.is_empty() && !dest.exists()
+        );
+    }
+    let args = [base.as_slice(), &["--read", read, "--create", create]].concat();
+    let r = d.run(VM, &args, "");
+    assert!(r.status.success() && r.stdout.is_empty() && r.stderr.is_empty());
+    let expected = b"Opening balance\nAmount received\nClosing balance: 55.25\n";
+    assert_eq!(fs::read(&dest).unwrap(), expected);
+    fs::write(d.0.join("readings.txt"), "1\n1\n").unwrap();
+    assert!(!d.run(FLOW, &args, "").status.success());
+    assert_eq!(fs::read(dest).unwrap(), expected);
+}
+#[test]
+fn flow_io_defers_publication_and_validates_input() {
+    let d = Temp::new("deferred");
+    let file = d.0.join("sample.txt");
+    let output = d.0.join("final.txt");
+    let plan = d.0.join("io.flowtasks");
+    let args = [
+        "tasks",
+        "io.flowtasks",
+        "--jobs",
+        "3",
+        "--read",
+        "sample=sample.txt",
+        "--create",
+        "result=final.txt",
+    ];
+    let copy = "FlowTasks 1\nsample FlowIO.read\nresult FlowIO.create sample\n";
+    fs::write(&plan, copy).unwrap();
+    for bytes in [vec![0xff], vec![b'a'; (4 << 20) + 1]] {
+        fs::write(&file, bytes).unwrap();
+        let r = d.run(FLOW, &args, "");
+        assert!(!r.status.success() && r.stdout.is_empty() && !output.exists());
+    }
+    fs::write(&file, "Flow 🍃\n").unwrap();
+    fs::write(
+        d.0.join("fail.flow"),
+        "Repeat 200 times\nEnd repeat\nSay 1 divided by 0",
+    )
+    .unwrap();
+    fs::write(&plan, format!("{copy}later fail.flow\n")).unwrap();
+    let r = d.run(FLOW, &args, "");
+    assert!(String::from_utf8_lossy(&r.stderr).contains("F3002") && !output.exists());
+    fs::write(&plan, copy).unwrap();
+    d.ok(&args);
+    assert_eq!(fs::read_to_string(output).unwrap(), "Flow 🍃\n");
+}

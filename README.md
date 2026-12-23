@@ -114,3 +114,7 @@ Use `flow specialize` to create checked, reusable Flow code from a typed templat
 ## Asynchronous task scheduling
 
 Run `flow tasks stdlib/tasks/invoice.flowtasks --jobs 2` to compute parts and labor independently and pass the results to an invoice calculation. See the [task plan guide](stdlib/README.md#asynchronous-task-plans) for input ordering, cancellation and limits.
+
+### Create a report from a text file
+
+The [FlowIO example](stdlib/README.md#flowio-host-library) reads two amounts, calculates a closing balance, and saves it to an explicitly authorized new file. File access is restricted to grants supplied to the task runner.

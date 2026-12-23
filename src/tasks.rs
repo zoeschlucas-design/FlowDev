@@ -1,6 +1,8 @@
 // A bounded, event-driven DAG scheduler. Only earlier declarations can be
 // dependencies. This gives a stable failure order without runtime cycle checks.
+mod flow_io;
 use super::*;
+use std::path::PathBuf;
 use std::{
     path::Path,
     sync::{
@@ -11,12 +13,20 @@ use std::{
 };
 const MAX_TASKS: usize = 16;
 const MAX_INPUT: usize = 4 << 20;
-const USAGE: &str = "Usage: flow tasks PLAN.flowtasks --jobs N (1 through 8)";
+const USAGE: &str =
+    "Usage: flow tasks PLAN.flowtasks --jobs N [--read NAME=PATH] [--create NAME=PATH]";
+enum Action {
+    Execute {
+        file: String,
+        source: String,
+        program: Program,
+    },
+    Read(PathBuf),
+    Create(PathBuf),
+}
 struct Task {
     name: String,
-    file: String,
-    source: String,
-    program: Program,
+    action: Action,
     deps: Vec<usize>,
     stdin: bool,
     publish: bool,
@@ -37,7 +47,7 @@ fn read(path: &Path, limit: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn load(path: &Path, collections: bool) -> Result<Vec<Task>, String> {
+fn load(path: &Path, collections: bool, mut grants: flow_io::Grants) -> Result<Vec<Task>, String> {
     let plan = String::from_utf8(read(path, 65536)?).map_err(|_| "Expected UTF-8 task plan")?;
     let mut lines = plan.trim_start_matches('\u{feff}').lines();
     if lines.next() != Some("FlowTasks 1") {
@@ -67,17 +77,6 @@ fn load(path: &Path, collections: bool) -> Result<Vec<Task>, String> {
         {
             return Err(format!("{}: invalid or duplicate name", invalid()));
         }
-        let stem = file
-            .strip_suffix(".flow")
-            .or_else(|| file.strip_suffix(".flowb"))
-            .ok_or_else(invalid)?;
-        if stem.is_empty()
-            || !stem
-                .bytes()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
-        {
-            return Err(invalid());
-        }
         let stdin = inputs == ["stdin"];
         let mut deps = Vec::new();
         if !stdin {
@@ -88,38 +87,24 @@ fn load(path: &Path, collections: bool) -> Result<Vec<Task>, String> {
                 if deps.contains(&idx) {
                     return Err(format!("{}: duplicate input {input}", invalid()));
                 }
+                if matches!(tasks[idx].action, Action::Create(_)) {
+                    return Err("FlowIO.create must be a terminal task".into());
+                }
                 tasks[idx].publish = false;
                 deps.push(idx);
             }
         }
-        let target = path.with_file_name(file);
-        if !std::fs::symlink_metadata(&target)
-            .map_err(|e| format!("{file}: {e}"))?
-            .is_file()
-        {
-            return Err(format!(
-                "{file}: expected a regular file beside the task plan"
-            ));
-        }
-        let bytes = read(&target, remaining)?;
-        remaining -= bytes.len();
-        let file = target.display().to_string();
-        let (program, source) = if file.ends_with(".flowb") {
-            let (typed, _) = bytecode::decode(&bytes, false)
-                .map_err(|e| format!("Flow error F4001 — {e} in {file}"))?;
-            (typed.into_program(), String::new())
-        } else {
-            let source = String::from_utf8(bytes)
-                .map_err(|_| format!("Flow error F1001 — Invalid UTF-8 in {file}"))?;
-            let text = source.strip_prefix('\u{feff}').unwrap_or(&source);
-            let typed = compile_profile(text, collections).map_err(|e| e.render(&file, text))?;
-            (typed.into_program(), source)
+        let action = match *file {
+            "FlowIO.read" if inputs.is_empty() => Action::Read(grants.take(name, file)?),
+            "FlowIO.create" if !deps.is_empty() => Action::Create(grants.take(name, file)?),
+            "FlowIO.read" | "FlowIO.create" => {
+                return Err(format!("{}: invalid FlowIO inputs", invalid()))
+            }
+            _ => load_program(path, file, collections, &mut remaining)?,
         };
         tasks.push(Task {
             name: name.to_string(),
-            file,
-            source,
-            program,
+            action,
             deps,
             stdin,
             publish: true,
@@ -129,7 +114,81 @@ fn load(path: &Path, collections: bool) -> Result<Vec<Task>, String> {
     if tasks.is_empty() {
         return Err("Empty task plan".into());
     }
+    grants.finish()?;
     Ok(tasks)
+}
+fn load_program(
+    path: &Path,
+    file: &str,
+    collections: bool,
+    remaining: &mut usize,
+) -> Result<Action, String> {
+    let invalid = || format!("Invalid task filename {file}");
+    let stem = file
+        .strip_suffix(".flow")
+        .or_else(|| file.strip_suffix(".flowb"))
+        .ok_or_else(invalid)?;
+    if stem.is_empty()
+        || !stem
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+    {
+        return Err(invalid());
+    }
+    let target = path.with_file_name(file);
+    if !std::fs::symlink_metadata(&target)
+        .map_err(|e| format!("{file}: {e}"))?
+        .is_file()
+    {
+        return Err(format!(
+            "{file}: expected a regular file beside the task plan"
+        ));
+    }
+    let bytes = read(&target, *remaining)?;
+    *remaining -= bytes.len();
+    let file = target.display().to_string();
+    let (program, source) = if file.ends_with(".flowb") {
+        let (typed, _) = bytecode::decode(&bytes, false)
+            .map_err(|e| format!("Flow error F4001 — {e} in {file}"))?;
+        (typed.into_program(), String::new())
+    } else {
+        let source = String::from_utf8(bytes)
+            .map_err(|_| format!("Flow error F1001 — Invalid UTF-8 in {file}"))?;
+        let text = source.strip_prefix('\u{feff}').unwrap_or(&source);
+        let typed = compile_profile(text, collections).map_err(|e| e.render(&file, text))?;
+        (typed.into_program(), source)
+    };
+    Ok(Action::Execute {
+        file,
+        source,
+        program,
+    })
+}
+impl Task {
+    fn execute(&self, data: Vec<u8>, budget: u64) -> Result<Vec<u8>, String> {
+        match &self.action {
+            Action::Read(path) => flow_io::read_text(path),
+            // Stage output. Nothing touches the destination until every task succeeds.
+            Action::Create(_) => Ok(data),
+            Action::Execute {
+                program,
+                file,
+                source,
+            } => {
+                let mut output = Vec::new();
+                runtime::run_program(
+                    program,
+                    data.as_slice(),
+                    &mut output,
+                    budget,
+                    false,
+                    Some(&self.cancel),
+                )
+                .map_err(|e| e.render(file, source))?;
+                Ok(output)
+            }
+        }
+    }
 }
 
 enum State {
@@ -187,19 +246,7 @@ fn schedule(
                     .spawn_scoped(scope, move || {
                         // Always notify the scheduler, even if a worker unwinds.
                         let result = std::panic::catch_unwind(|| {
-                            data.and_then(|data| {
-                                let mut output = Vec::new();
-                                runtime::run_program(
-                                    &task.program,
-                                    data.as_slice(),
-                                    &mut output,
-                                    budget,
-                                    false,
-                                    Some(&task.cancel),
-                                )
-                                .map_err(|e| e.render(&task.file, &task.source))?;
-                                Ok(output)
-                            })
+                            data.and_then(|data| task.execute(data, budget))
                         })
                         .unwrap_or_else(|_| Err("Task worker stopped unexpectedly".into()));
                         let _ = send.send((index, result));
@@ -239,7 +286,7 @@ fn schedule(
 }
 
 pub fn run(args: &[String], collections: bool, budget: u64) -> Result<(), String> {
-    let [path, flag, count] = args else {
+    let [path, flag, count, permissions @ ..] = args else {
         return Err(USAGE.into());
     };
     if !path.ends_with(".flowtasks") || flag != "--jobs" {
@@ -250,7 +297,11 @@ pub fn run(args: &[String], collections: bool, budget: u64) -> Result<(), String
         .ok()
         .filter(|n| (1..=8).contains(n))
         .ok_or(USAGE)?;
-    let tasks = load(Path::new(path), collections)?;
+    let tasks = load(
+        Path::new(path),
+        collections,
+        flow_io::Grants::parse(permissions)?,
+    )?;
     let mut stdin = Vec::new();
     if tasks.iter().any(|t| t.stdin) {
         io::stdin()
@@ -264,16 +315,22 @@ pub fn run(args: &[String], collections: bool, budget: u64) -> Result<(), String
     }
     let states = schedule(&tasks, workers, budget, &stdin)?;
     let mut output = Vec::new();
+    let mut staged = None;
     for (task, state) in tasks.iter().zip(states) {
         let State::Done(data) = state else {
             return Err("Incomplete task plan".into());
         };
-        if task.publish {
+        if let Action::Create(path) = &task.action {
+            staged = Some((path, data));
+        } else if task.publish {
             if output.len() + data.len() > 16 << 20 {
                 return Err("Flow error F3008 — Task output exceeds 16 MiB".into());
             }
             output.extend(data);
         }
+    }
+    if let Some((path, data)) = staged {
+        flow_io::create(path, &data)?;
     }
     io::stdout()
         .lock()

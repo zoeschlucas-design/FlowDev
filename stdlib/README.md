@@ -72,3 +72,27 @@ Each task gets a private VM. A task with no dependencies has empty input. Use th
 All programs are checked before the first task starts. The scheduler starts ready tasks as worker slots become available. A dependency wait consumes no worker. A failure cancels later work cooperatively and lets earlier declarations finish so error selection is deterministic. Task output is withheld on any failure. This is asynchronous scheduling of complete programs. Individual VM calls remain synchronous.
 
 Limits are 1–8 concurrent workers, 16 tasks, a 64 KiB plan, 8 MiB combined program bytes, 4 MiB input and output per task and 16 MiB final output. --budget sets the step limit per task. --collections enables collections for every source in the plan. Per-VM memory limits apply independently.
+
+## FlowIO host library
+
+A task plan can request bounded UTF-8 file streams. The caller supplies each file path on the command line. The following example reads opening and received amounts from readings.txt, calculates their sum in report.flow and creates a report in the current directory. Run in a trusted, writable folder. If the SDK is installed elsewhere, use the corresponding paths to the plan and input file.
+
+```sh
+flow tasks stdlib/tasks/report.flowtasks --jobs 2 --read readings=stdlib/tasks/readings.txt --create report=closing.txt
+```
+
+The plan contains no user data paths.
+
+```text
+FlowTasks 1
+readings FlowIO.read
+summary report.flow readings
+report FlowIO.create summary
+```
+
+The saved report includes both Ask prompts followed by `Closing balance: 55.25`. A second run with the same output path fails. Choose a new filename to keep both results. In PowerShell, quote the entire argument if the path includes spaces, for example `--create "report=March report.txt"`.
+
+* Each FlowIO.read needs a matching --read grant, takes no task inputs and emits up to 4 MiB of valid UTF-8. The input must be a regular file. If the read has no consumers its contents go to stdout. Review the plan before granting sensitive input.
+* FlowIO.create requires one or more earlier results and a matching --create grant. It accepts at most 4 MiB of UTF-8 and must be a terminal task. One destination is allowed per invocation. Duplicate, missing, mismatched and unused grants fail.
+* Shell paths resolve relative to the launch directory. Only the caller chooses these paths. The host validates the plan and runs all tasks before creating an output file exclusively. An operating-system failure during writing can leave a partial file. A later stdout failure does not roll back a file.
+* Use trusted plans and stable directories. The regular-file check does not defend against a concurrent filesystem change. These host controls do not sandbox the process. Standard Flow code retains its existing stream-only permissions.

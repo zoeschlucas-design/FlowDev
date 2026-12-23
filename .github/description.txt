@@ -1,1 +1,1 @@
-Flow v0.1-dev | Asynchronous task plans, parallel processing, generic templates, FlowVM and offline SDK.
+Flow v0.1-dev | Permission-controlled FlowIO, asynchronous task plans, generic templates and offline SDK.

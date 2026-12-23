@@ -1,0 +1,4 @@
+FlowTasks 1
+readings FlowIO.read
+summary report.flow readings
+report FlowIO.create summary

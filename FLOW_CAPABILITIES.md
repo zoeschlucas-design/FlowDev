@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 34 of 50 checkpoints · 68% · █████████████████░░░░░░░░
+**Broad roadmap** · 35 of 50 checkpoints · 70% · █████████████████▌░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -15,7 +15,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | SDK | Linux install and examples, Windows setup and PATH, macOS install | Signed distribution, reproducible clean-machine installation across targets | 3/5 |
 | Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange, stable 0.1 format compatibility | Keep checking new producers | 5/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
-| Packages and libraries | Local dependency resolution, store-free locked rebuilds, reusable FlowCore library, statistics and physics integration | Capability-controlled host libraries | 4/5 |
+| Packages and libraries | Local dependency resolution, store-free locked rebuilds, reusable FlowCore library, statistics and physics integration, capability-controlled FlowIO | Expansion beyond bounded text files | 5/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
 | Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
 | Advanced execution | Explicit generic specialization, ordered data parallelism, asynchronous task scheduling | Foreign interfaces, explicit low-level memory profile | 3/5 |
@@ -104,7 +104,7 @@ Tested source libraries are distributed in stdlib and combined explicitly with f
 | FlowMath | Tested | P1 | Exact list total, mean and spread via FlowCore and the collections profile. No rounding. |
 | FlowText | Planned | P1 | Extend immutable text and display with Unicode-aware operations and parsing. |
 | FlowData | Planned | P1 | Reuse typed lists, add records, collections, schemas and serialization. |
-| FlowIO | Planned | P1 | Reuse text streams. Add bounded bytes and permission-scoped files and storage. |
+| FlowIO | Tested | P1 | Task-host library for bounded UTF-8 reads and exclusive file creation via explicit per-task grants. Linux x64 tested. Binary and random access remain planned. |
 | FlowTime | Planned | P1 | Host clocks, time zones and deterministic test clocks for scheduling. |
 | FlowNet | Planned | P2 | Capability-limited transports and protocol interfaces over bytes. |
 | FlowWeb | Planned | P2 | HTTP clients, servers and web applications using FlowNet and FlowText. |

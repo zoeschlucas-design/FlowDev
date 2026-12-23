@@ -43,3 +43,11 @@ with tempfile.TemporaryDirectory() as tmp:
     measure("Invoice DAG", lambda _: [
         "tasks", "stdlib/tasks/invoice.flowtasks", "--jobs", "2"
     ], b"", b"Parts\nLabor\nInvoice total: 127.5\n")
+
+    measure("FlowIO report", lambda i: [
+        "tasks", "stdlib/tasks/report.flowtasks", "--jobs", "2",
+        "--read", "readings=stdlib/tasks/readings.txt", "--create", f"report={base / f'report{i}.txt'}"
+    ], b"", b"")
+    for i in range(7):
+        if (base / f"report{i}.txt").read_bytes() != b"Opening balance\nAmount received\nClosing balance: 55.25\n":
+            raise RuntimeError("FlowIO output mismatch")
