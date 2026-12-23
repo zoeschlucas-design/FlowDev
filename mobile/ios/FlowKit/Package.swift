@@ -14,21 +14,25 @@ let package = Package(
         ),
     ],
     targets: [
-        // C module exposing include/flow_runtime.h to Swift.
-        // When distributing as an XCFramework, replace this systemLibrary target
-        // with a .binaryTarget pointing to FlowRuntime.xcframework produced by
-        // mobile/ios/build-xcframework.sh.
-        .systemLibrary(
+        // Zero-Rust C99 embeddable Flow runtime compiled directly from runtime/c_embed/*.c.
+        .target(
             name: "CFlowRuntime",
-            path: "Sources/CFlowRuntime"
+            path: "Sources/CFlowRuntime",
+            publicHeadersPath: ".",
+            cSettings: [
+                .define("_POSIX_C_SOURCE", to: "200809L"),
+                .headerSearchPath("../../../../include"),
+                .headerSearchPath("../../../../runtime/c_embed"),
+                .unsafeFlags(["-std=c99", "-O2"]),
+            ],
+            linkerSettings: [
+                .linkedLibrary("pthread"),
+            ]
         ),
         .target(
             name: "FlowKit",
             dependencies: ["CFlowRuntime"],
-            path: "Sources/FlowKit",
-            linkerSettings: [
-                .linkedLibrary("flow"),
-            ]
+            path: "Sources/FlowKit"
         ),
     ]
 )
