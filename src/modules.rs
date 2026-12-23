@@ -194,6 +194,11 @@ fn find_project_dir(root_path: &str) -> PathBuf {
         if dir.join("Flow.lock").exists() || dir.join("Flow.pkg").exists() {
             return dir.to_path_buf();
         }
+        if let Some(grand) = dir.parent().filter(|p| !p.as_os_str().is_empty()) {
+            if grand.join("Flow.lock").exists() || grand.join("Flow.pkg").exists() {
+                return grand.to_path_buf();
+            }
+        }
     }
     if Path::new("Flow.lock").exists() || Path::new("Flow.pkg").exists() {
         return PathBuf::from(".");

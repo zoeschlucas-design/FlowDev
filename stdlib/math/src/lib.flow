@@ -1,0 +1,164 @@
+# Flow Standard Library: math (1.0.0)
+Export abs
+Export min
+Export max
+Export clamp
+Export pow
+Export gcd
+Export lcm
+Export even check
+Export odd check
+Export int div
+Export int rem
+
+Define abs with n as whole number returning whole number
+    If n is below 0
+        Return 0 minus n
+    End if
+    Return n
+End definition
+
+Define min with x as whole number and y as whole number returning whole number
+    If x is below y
+        Return x
+    End if
+    Return y
+End definition
+
+Define max with x as whole number and y as whole number returning whole number
+    If x is greater than y
+        Return x
+    End if
+    Return y
+End definition
+
+Define clamp with v as whole number and lo as whole number and hi as whole number returning whole number
+    If v is below lo
+        Return lo
+    End if
+    If v is greater than hi
+        Return hi
+    End if
+    Return v
+End definition
+
+Define pow with base as whole number and exp as whole number returning whole number
+    If exp is below 0
+        Return 0
+    End if
+    Set acc to 1
+    Set b to base
+    Set e to exp
+    While e is greater than 0
+        Set half to result of pos div with (e, 2)
+        Set rem to e minus (half multiplied by 2)
+        If rem is 1
+            Set acc to acc multiplied by b
+        End if
+        Set e to half
+        If e is greater than 0
+            Set b to b multiplied by b
+        End if
+    End while
+    Return acc
+End definition
+
+Define pos div with val as whole number and divisor as whole number returning whole number
+    If divisor is at most 0
+        Return 0
+    End if
+    If val is below divisor
+        Return 0
+    End if
+    Set quot to 0
+    Set r to val
+    Set steps to list of whole number ()
+    Set bits to list of whole number ()
+    Set step to divisor
+    Set bit to 1
+    While step is at most r
+        Append step to steps
+        Append bit to bits
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl to step multiplied by 2
+        If dbl is greater than r
+            Break
+        End if
+        Set step to dbl
+        Set bit to bit multiplied by 2
+    End while
+    Set idx to length of steps
+    While idx is greater than 0
+        Set cur to item idx of steps
+        If r is at least cur
+            Decrease r by cur
+            Increase quot by item idx of bits
+        End if
+        Decrease idx by 1
+    End while
+    Return quot
+End definition
+
+Define int div with x as whole number and y as whole number returning whole number
+    If y is 0
+        Return 0
+    End if
+    Set neg to false
+    Set ua to x
+    Set ub to y
+    If ua is below 0
+        Set ua to 0 minus ua
+        Set neg to not neg
+    End if
+    If ub is below 0
+        Set ub to 0 minus ub
+        Set neg to not neg
+    End if
+    Set q to result of pos div with (ua, ub)
+    If neg
+        Return 0 minus q
+    End if
+    Return q
+End definition
+
+Define int rem with x as whole number and y as whole number returning whole number
+    If y is 0
+        Return 0
+    End if
+    Set q to result of int div with (x, y)
+    Return x minus (q multiplied by y)
+End definition
+
+Define gcd with x as whole number and y as whole number returning whole number
+    Set curx to result of abs with (x)
+    Set cury to result of abs with (y)
+    While cury is not 0
+        Set t to result of int rem with (curx, cury)
+        Set curx to cury
+        Set cury to t
+    End while
+    Return curx
+End definition
+
+Define lcm with x as whole number and y as whole number returning whole number
+    If x is 0 or y is 0
+        Return 0
+    End if
+    Set g to result of gcd with (x, y)
+    Set ax to result of abs with (x)
+    Set ay to result of abs with (y)
+    Set q to result of pos div with (ax, g)
+    Return q multiplied by ay
+End definition
+
+Define even check with n as whole number returning boolean
+    Set r to result of int rem with (n, 2)
+    Return r is 0
+End definition
+
+Define odd check with n as whole number returning boolean
+    Set r to result of int rem with (n, 2)
+    Return r is not 0
+End definition
