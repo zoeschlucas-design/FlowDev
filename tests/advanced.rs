@@ -187,3 +187,96 @@ fn failed_record_cancels_later_work_and_keeps_prior_results() {
         !output.status.success() && String::from_utf8_lossy(&output.stderr).contains("record 2")
     );
 }
+
+#[test]
+fn tasks_wait_for_dependencies_and_publish_in_order() {
+    let d = Temp::new("dag");
+    for (name,src) in [
+        ("slow.flow","Repeat 2000 times\nEnd repeat\nSay 10"),
+        ("fast.flow","Say 3"),
+        ("join.flow","Ask \"A\" and save the answer as x as whole number\nAsk \"B\" and save the answer as y as whole number\nSay x minus y"),
+        ("plan.flowtasks","FlowTasks 1\nslow slow.flow\nfast fast.flowb\nnegative join.flow fast slow\npositive join.flowb slow fast\nlast fast.flow\n")
+    ]{fs::write(d.0.join(name),src).unwrap()}
+    d.ok(&["build", "fast.flow"]);
+    d.ok(&["build", "join.flow"]);
+    for jobs in ["1", "2", "8"] {
+        for exe in [FLOW, VM] {
+            let r = d.run(exe, &["tasks", "plan.flowtasks", "--jobs", jobs], "");
+            assert!(r.status.success() && r.stderr.is_empty(), "{:?}", r);
+            assert_eq!(r.stdout, b"A\nB\n-7\nA\nB\n7\n3\n");
+        }
+    }
+}
+
+#[test]
+fn tasks_isolate_input_and_copies() {
+    let d = Temp::new("task-stream");
+    fs::write(
+        d.0.join("input.flow"),
+        "Ask \"Value\" and save the answer as x\nSay x",
+    )
+    .unwrap();
+    fs::write(
+        d.0.join("plan.flowtasks"),
+        "FlowTasks 1\na input.flow stdin\nb input.flow stdin\n",
+    )
+    .unwrap();
+    let r = d.run(FLOW, &["tasks", "plan.flowtasks", "--jobs", "2"], "Ada\n");
+    assert_eq!(r.stdout, b"Value\nAda\nValue\nAda\n");
+    assert!(r.status.success() && r.stderr.is_empty());
+}
+
+#[test]
+fn tasks_cancel_later_work_and_report_first_declared_error() {
+    let d = Temp::new("task-cancel");
+    for (name,src) in [
+        ("early.flow","Repeat 5000 times\nEnd repeat\nSay 1 divided by 0"),
+        ("late.flow","Say 9223372036854775807 plus 1"),
+        ("other.flow","While true\nEnd while"),
+        ("ok.flow","Say 42"),
+        ("plan.flowtasks","FlowTasks 1\nvisible ok.flow\nearly early.flow\nlate late.flow\nother other.flow\ndependent ok.flow early\n")
+    ]{fs::write(d.0.join(name),src).unwrap()}
+    for jobs in ["1", "2", "4"] {
+        let r = d.run(FLOW, &["tasks", "plan.flowtasks", "--jobs", jobs], "");
+        let error = String::from_utf8(r.stderr).unwrap();
+        assert!(!r.status.success() && r.stdout.is_empty());
+        assert!(
+            error.contains("F3002") && error.contains("Task early"),
+            "{error}"
+        );
+    }
+    let r = d.run(
+        FLOW,
+        &["tasks", "plan.flowtasks", "--jobs", "3", "--budget", "2"],
+        "",
+    );
+    assert!(
+        !r.status.success()
+            && r.stdout.is_empty()
+            && String::from_utf8_lossy(&r.stderr).contains("F3008")
+    );
+}
+
+#[test]
+fn tasks_preflight_rejects_malformed_plans_before_execution() {
+    let d = Temp::new("task-validate");
+    fs::write(d.0.join("ok.flow"), "Say 1 divided by 0").unwrap();
+    fs::write(d.0.join("bad.flowb"), "broken").unwrap();
+    fs::write(d.0.join("bad.flow"), "Say missing").unwrap();
+    for src in [
+        "FlowTasks 2\na ok.flow",
+        "FlowTasks 1\n",
+        "FlowTasks 1\na ../ok.flow",
+        "FlowTasks 1\na ok.flow b\nb ok.flow a",
+        "FlowTasks 1\na ok.flow\na ok.flow",
+        "FlowTasks 1\na ok.flow\nb ok.flow a a",
+        "FlowTasks 1\na ok.flow\nb bad.flow",
+        "FlowTasks 1\na ok.flow\nb bad.flowb",
+        "FlowTasks 1\na ok.flow a",
+    ] {
+        fs::write(d.0.join("plan.flowtasks"), src).unwrap();
+        let r = d.run(FLOW, &["tasks", "plan.flowtasks", "--jobs", "2"], "");
+        assert!(!r.status.success() && r.stdout.is_empty() && !r.stderr.is_empty());
+        assert!(!String::from_utf8_lossy(&r.stderr).contains("F3002"));
+    }
+}

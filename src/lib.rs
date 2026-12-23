@@ -8,6 +8,7 @@ mod native;
 mod parallel;
 mod parser;
 mod runtime;
+mod tasks;
 mod value;
 mod vocabulary;
 mod wasm;
@@ -99,6 +100,9 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
             .and_then(|s| s.parse().ok())
             .ok_or("Expected an unsigned step budget")?;
         args.drain(i..=i + 1);
+    }
+    if args.first().is_some_and(|s| s == "tasks") && args.len() > 1 {
+        return tasks::run(&args[1..], collections, budget);
     }
     let jobs = if args.first().is_some_and(|x| x == "parallel") && args.len() > 1 {
         let [_, _, flag, n] = args.as_slice() else {

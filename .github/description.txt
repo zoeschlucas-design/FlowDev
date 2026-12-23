@@ -1,1 +1,1 @@
-Flow v0.1-dev | Generic source templates, ordered parallel execution, FlowVM, offline SDK and VS Code.
+Flow v0.1-dev | Asynchronous task plans, parallel processing, generic templates, FlowVM and offline SDK.

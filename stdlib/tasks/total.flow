@@ -1,0 +1,3 @@
+Ask "Parts" and save the answer as parts cost as decimal
+Ask "Labor" and save the answer as labor cost as decimal
+Say "Invoice total: " followed by (parts cost plus labor cost)

@@ -39,3 +39,7 @@ with tempfile.TemporaryDirectory() as tmp:
         measure(f"Parallel jobs={workers}", lambda _: [
             "parallel", program, "--jobs", workers
         ], data, expected)
+
+    measure("Invoice DAG", lambda _: [
+        "tasks", "stdlib/tasks/invoice.flowtasks", "--jobs", "2"
+    ], b"", b"Parts\nLabor\nInvoice total: 127.5\n")

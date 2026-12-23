@@ -42,6 +42,10 @@ def verify_archive(bundle):
                                   capture_output=True, input=stdin, timeout=15).stdout
 
         lib = sdk / "stdlib"
+        for tool in ("flow", "flowvm"):
+            result = run(tool, "tasks", lib / "tasks/invoice.flowtasks", "--jobs", "2")
+            if result != b"Parts\nLabor\nInvoice total: 127.5\n":
+                raise RuntimeError("Task scheduler failed")
         run("flow", "--collections", "specialize", lib / "FlowSequence.flowtemplate",
             "element=text", "-o", "sequence.flow")
         run("flow", "--collections", "compose", lib / "demos/reverse.flow",

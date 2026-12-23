@@ -110,3 +110,7 @@ Try `flow compose stdlib/demos/trajectory.flow stdlib/FlowPhysics.flow -o trajec
 ## Generic algorithms and parallel records
 
 Use `flow specialize` to create checked, reusable Flow code from a typed template. Run independent input records across CPU threads with `flow parallel` or `flowvm parallel`. See [examples and limits](stdlib/README.md#generic-algorithms).
+
+## Asynchronous task scheduling
+
+Run `flow tasks stdlib/tasks/invoice.flowtasks --jobs 2` to compute parts and labor independently and pass the results to an invoice calculation. See the [task plan guide](stdlib/README.md#asynchronous-task-plans) for input ordering, cancellation and limits.

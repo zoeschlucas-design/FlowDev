@@ -53,3 +53,22 @@ On Linux or macOS use `printf '3\n-4\n5\n' | flow parallel stdlib/demos/squares.
 The command waits for end of input. Every line, including a blank line, starts one isolated execution. Empty input starts none. Ask reads from that line alone. A second Ask encounters end of input. The compiler checks the program once. Workers share immutable instructions and have separate variables, lists, execution budgets and output buffers. Choose 1 to 8 CPU workers. Records are assigned round robin. The first failing record in input order reports its position and discards that record's output and all later results. Earlier completed records remain visible. Cancellation is cooperative.
 
 Limits are 8 MiB of input, 4,096 records, 16 MiB of combined output, and the usual per-run limits including 4 MiB output and the chosen --budget. Multiple workers can use more memory. No shared mutable state, asynchronous language syntax or cross-machine execution is provided.
+
+## Asynchronous task plans
+
+Run `flow tasks stdlib/tasks/invoice.flowtasks --jobs 2` from the SDK or repository root. Parts and labor can run independently. The total program waits for both results and prints an invoice total of 127.5. The same command works with flowvm. A plan is a host configuration file. Ordinary Flow source and FlowB remain unchanged.
+
+```text
+FlowTasks 1
+parts parts.flow
+labor labor.flow
+total total.flow parts labor
+```
+
+The header is required. Each following line contains a unique lowercase task name, a sibling .flow or .flowb filename and optionally a space-separated list of distinct earlier task names. Declaration order prevents cycles. Names start with a letter and allow lowercase ASCII letters, digits and hyphens, up to 64 characters. File stems allow ASCII letters, digits, hyphens and underscores. Use regular files in a trusted directory. Blank lines and full-line # comments after the header are ignored.
+
+Each task gets a private VM. A task with no dependencies has empty input. Use the single input keyword `stdin` to give a task a private copy of standard input, read once to EOF. Otherwise the scheduler joins complete predecessor stdout streams in the order listed, including prompts and newlines. Use Ask to read these lines. Only outputs with no consumers appear on the terminal, in declaration order.
+
+All programs are checked before the first task starts. The scheduler starts ready tasks as worker slots become available. A dependency wait consumes no worker. A failure cancels later work cooperatively and lets earlier declarations finish so error selection is deterministic. Task output is withheld on any failure. This is asynchronous scheduling of complete programs. Individual VM calls remain synchronous.
+
+Limits are 1–8 concurrent workers, 16 tasks, a 64 KiB plan, 8 MiB combined program bytes, 4 MiB input and output per task and 16 MiB final output. --budget sets the step limit per task. --collections enables collections for every source in the plan. Per-VM memory limits apply independently.

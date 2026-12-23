@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 33 of 50 checkpoints · 66% · ████████████████▌░░░░░░░░
+**Broad roadmap** · 34 of 50 checkpoints · 68% · █████████████████░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -18,7 +18,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds, reusable FlowCore library, statistics and physics integration | Capability-controlled host libraries | 4/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
 | Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
-| Advanced execution | Explicit generic specialization, ordered data parallelism | Async scheduling, foreign interfaces, explicit low-level memory profile | 2/5 |
+| Advanced execution | Explicit generic specialization, ordered data parallelism, asynchronous task scheduling | Foreign interfaces, explicit low-level memory profile | 3/5 |
 | Self-hosting | Flow-written package version selector | Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 1/5 |
 
 ## Status conventions
@@ -69,7 +69,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Object-oriented programming | Planned | P1 | User types, methods, interfaces, constraints and unambiguous dispatch |
 | Functional programming | Planned | P2 | First-class functions, captured lifetimes, immutable data and effects |
 | Declarative, reactive and event-driven systems | Planned | P2 | Dependencies, cycle detection, event delivery, cancellation and ordering |
-| Async and concurrent execution | Planned | P2 | Tasks, ownership, cancellation and scheduler semantics |
+| Async and concurrent execution | Tested | P2 | Host task plans with dependency scheduling, ordered results and cancellation on Linux x64. Source-level futures remain planned. |
 | Parallel execution | Tested | P2 | Ordered line batches with isolated VMs, 1–8 workers and cooperative cancellation on Linux x64. |
 | Distributed execution | Planned | P3 | Data movement, failure and recovery across machines |
 | Reflection, compile-time computation and metaprogramming | Planned | P2 | Typed metadata, deterministic expansion and bounded compile-time effects |
