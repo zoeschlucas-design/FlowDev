@@ -194,6 +194,19 @@ fn serialize(typed: check::Typed, positions: bool) -> Vec<u8> {
     w.block(&prog.body);
     w.0
 }
+// A newer source vocabulary must never invalidate previously valid images.
+fn reserved_v01(word: &str) -> bool {
+    use std::sync::OnceLock;
+    static WORDS: OnceLock<Vec<&'static str>> = OnceLock::new();
+    WORDS
+        .get_or_init(|| {
+            include_str!("../vocabulary/flowb-0.1.txt")
+                .split_whitespace()
+                .collect()
+        })
+        .binary_search(&word)
+        .is_ok()
+}
 type Valid<T> = Result<T, &'static str>;
 struct Reader<'a> {
     data: &'a [u8],
@@ -231,7 +244,7 @@ impl Reader<'_> {
                 || !w
                     .bytes()
                     .all(|x| x.is_ascii_lowercase() || x.is_ascii_digit())
-                || vocabulary::registry().reserved.contains(w)
+                || reserved_v01(w)
         }) {
             return Err("Invalid symbol");
         }

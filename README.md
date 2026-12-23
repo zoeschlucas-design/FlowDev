@@ -67,7 +67,7 @@ flow disassemble demo.flowb
 flowvm demo.flowb
 ```
 
-Build creates a new file and refuses to overwrite an existing path. With no output option it uses the source basename plus .flowb. The experimental [binary instruction format](docs/FLOWB.md) uses a verified structured interpreter shared with source execution.
+Build creates a new file and refuses to overwrite an existing path. With no output option it uses the source basename plus .flowb. The versioned [binary instruction format](docs/FLOWB.md) uses a verified structured interpreter shared with source execution.
 
 ## Opt-in lists
 

@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 28 of 50 checkpoints · 56% · ██████████████░░░░░░░░░░░
+**Broad roadmap** · 29 of 50 checkpoints · 58% · ██████████████▌░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -13,7 +13,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Core | English syntax and synonyms, checked types and arithmetic, control flow and functions, F01–F30 | Full language audit and release gates | 4/5 |
 | Developer tools | Highlighting and snippets, LSP navigation and diagnostics, launch and terminal execution, canonical formatting, interactive source debugging | Broader platform coverage | 5/5 |
 | SDK | Linux install and examples, Windows setup and PATH, macOS install | Signed distribution, reproducible clean-machine installation across targets | 3/5 |
-| Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange | Stable format compatibility | 4/5 |
+| Portable execution | Bytecode generation and disassembly, verifier rejection tests, execution parity suite, cross-target artifact exchange, stable 0.1 format compatibility | Keep checking new producers | 5/5 |
 | Data and modules | Typed collections | Custom types, structured errors, namespaces and imports, exports and visibility | 1/5 |
 | Packages and libraries | Local dependency resolution, store-free locked rebuilds | Reusable core libraries, capability-controlled host libraries, domain library integration | 2/5 |
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
@@ -50,7 +50,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Run, project creation and compiler selection | Implemented | P0 | Terminal run verified on Linux. Folder and executable pickers need manual checks. |
 | DAP | Verified | P1 | Linux x64 VS Code launch, executable line verification and continue, adapter tests for statement breakpoints, stepping, frames and locals. Source only. |
 | Portable SDK and CI | In development | P0 | Ubuntu, Windows and macOS jobs passed at d1c4663. Check later revisions independently. |
-| Structured bytecode, validation and disassembly | Tested | P0 | Experimental formats 1 and 2, Linux and Windows. See docs/FLOWB.md. Compatibility is provisional. |
+| Structured bytecode, validation and disassembly | Tested | P0 | Fixed 0.1 layouts, formats 1 and 2. Four compatibility fixtures on Linux, original two also exercised across platforms. See docs/FLOWB.md. |
 | FlowVM | Verified | P0 | Linux source and image comparisons. Shared decoded tree interpreter. No JIT. |
 | Typed list profile | Tested | P1 | Linux source and FlowB format 2 tests cover list literals, append, one-based item access, length and value semantics. |
 | User-defined records, enums, maps and custom data structures | Planned | P1 | Type identity, layout, equality, allocation, diagnostics and approved grammar. |

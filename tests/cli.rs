@@ -619,9 +619,20 @@ fn linux_reference_images_execute_and_rebuild_identically() {
             "examples/functions.flow",
             "Hello, Lucas\n59.97\n",
         ),
+        (
+            "scalars",
+            "tests/images/scalars.flow",
+            "🌿nothing\n2.5\ntrue\n10\ntrue\ntrue\ntrue\ntrue\n-9223372036854775808\n-0.000001\n",
+        ),
+        (
+            "lists",
+            "tests/images/lists.flow",
+            "7\n1\nFlow\nfalse\nnothing\n",
+        ),
         ("names", "profiles/collections/names.flow", "3\n2\nLee\n"),
     ] {
         let hex = fs::read_to_string(format!("tests/images/{name}.hex")).unwrap();
+        assert_eq!(hex.trim().len() % 2, 0);
         let bytes: Vec<u8> = hex
             .trim()
             .as_bytes()
@@ -641,7 +652,7 @@ fn linux_reference_images_execute_and_rebuild_identically() {
         assert_eq!(result.stdout, expected.as_bytes());
         fs::remove_file(&image).unwrap();
         let mut cmd = Command::new(FLOW);
-        if name == "names" {
+        if matches!(name, "names" | "lists") {
             cmd.arg("--collections");
         }
         assert!(cmd

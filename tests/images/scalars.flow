@@ -1,0 +1,30 @@
+Define announce
+    Say "🌿" followed by nothing
+    Return
+End definition
+Define halve with x as whole number returning decimal
+    Return x divided by 2
+End definition
+Run announce
+Set score to 7
+While score is greater than 0
+    Decrease score by 1
+    If score is 6
+        Continue
+    Otherwise
+        Break
+    End if
+End while
+Repeat 1 times
+    Say result of halve with (score)
+End repeat
+Say not false and true or false
+Say 3 plus 4 times 2 minus 1
+Say 0 is below 1
+Say 1 is at most 2
+Say 2 is at least 1
+Say 1 is not 2
+Say -9223372036854775808
+Say -0.000001
+Halt
+Ask "Unreachable" and save the answer as reply

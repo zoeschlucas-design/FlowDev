@@ -293,3 +293,54 @@ fn canonical_statement_forms() {
     assert_eq!(parser::format::document(src, true, "  ").unwrap(), src);
     assert!(parser::format::document("Say missing", false, " ").is_err());
 }
+
+#[test]
+fn flowb_v01_symbol_compatibility() {
+    let frozen: Vec<_> = include_str!("../vocabulary/flowb-0.1.txt")
+        .split_whitespace()
+        .collect();
+    assert!(frozen.windows(2).all(|p| p[0] < p[1]));
+    let mut source: Vec<_> = vocabulary::registry().reserved.iter().copied().collect();
+    source.sort_unstable();
+    assert_eq!(
+        source, frozen,
+        "Review source version and image compatibility before changing this table"
+    );
+}
+
+#[test]
+fn flowb_rejects_incompatible_headers_and_partial_records() {
+    for (src, profile) in [
+        (include_str!("../tests/images/scalars.flow"), false),
+        (include_str!("../tests/images/lists.flow"), true),
+    ] {
+        let image = bytecode::encode(compile_profile(src, profile).unwrap());
+        assert_eq!(
+            &image[..8],
+            if profile {
+                b"FLOWB\x02\0\x01"
+            } else {
+                b"FLOWB\x01\0\x01"
+            }
+        );
+        for end in 0..image.len() {
+            assert!(
+                bytecode::decode(&image[..end], false).is_err(),
+                "accepted prefix of {end} bytes"
+            );
+        }
+        for i in 0..8 {
+            let mut bad = image.clone();
+            bad[i] = 255;
+            assert!(bytecode::decode(&bad, false).is_err());
+        }
+        for format in 0..=255 {
+            let mut candidate = image.clone();
+            candidate[5] = format;
+            assert_eq!(
+                bytecode::decode(&candidate, false).is_ok(),
+                format == 2 || (!profile && format == 1)
+            );
+        }
+    }
+}

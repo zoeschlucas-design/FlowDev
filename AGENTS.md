@@ -13,7 +13,7 @@ Flow is an independent, English-first general-purpose programming language, not 
 - Prefer readable, modular implementations with checked arithmetic, bounded execution and useful diagnostics.
 - Do not introduce unsupported syntax or execute host file/network/hardware operations in the v0.1 standard profile.
 - No OS, jailbreak, mobile app, device drivers or graphical environment in this repository.
-- Native code generation, a frozen bytecode format and self-hosting are future engineering stages.
+- Preserve the FlowB 0.1 compatibility contract in docs/FLOWB.md. Keep existing image fixtures and vocabulary/flowb-0.1.txt immutable. Add versioned readers and new fixtures for incompatible changes.
 
 ## Quality gates
 

@@ -1,1 +1,1 @@
-Flow v0.1-dev | Flow-written version selector, WebAssembly preview, native x64, FlowVM and offline SDK.
+Flow v0.1-dev | FlowB 0.1 compatibility checks, Flow-written package tool, WebAssembly and native x64 previews.

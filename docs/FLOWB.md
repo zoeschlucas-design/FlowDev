@@ -1,6 +1,12 @@
-# FlowB structured bytecode, experimental format 1
+# FlowB structured bytecode, compatibility contract for formats 1 and 2
 
-FlowVM loads a stream of structured instructions, checks types and control flow, and interprets decoded nodes. Source and bytecode share the VM, numeric operations and resource counters. No original source, host code, machine pointers, jumps into arbitrary offsets, or dynamic imports are stored. Disassembly offsets identify the start of each instruction record. The format is provisional.
+FlowVM loads a stream of structured instructions, checks types and control flow, and interprets decoded nodes. Source and bytecode share the VM, numeric operations and resource counters. No original source, host code, machine pointers, jumps into arbitrary offsets, or dynamic imports are stored. Disassembly offsets identify the start of each instruction record.
+
+## Compatibility contract
+
+The Flow 0.1 image layouts below are fixed. Writers preserve field order, opcode numbers, operand widths, position units and type tags. Compatible readers must accept valid earlier 0.1 images of both formats and preserve their observable behavior. Format 2 includes the format 1 instruction set. There is no implicit upgrade or downgrade. A new encoding, incompatible semantics or different validation envelope needs a new version and separate tests. Reject unknown headers before execution. Compatibility covers well-formed producer output. It never requires accepting malformed input. Source language evolution and the stability of the opt-in collections syntax are separate decisions.
+
+The 0.1 image symbol exclusions are pinned in vocabulary/flowb-0.1.txt. Do not derive these from a future source vocabulary. The four image fixtures in tests/images are immutable compatibility inputs. CI loads them without source, checks exact output and requires a byte-identical rebuild for their source fixtures. Add new vectors alongside them. Never regenerate an existing vector to silence a regression.
 
 ## Encoding
 
