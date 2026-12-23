@@ -457,6 +457,10 @@ fn rewrite_expr(
         Kind::Length(list) => {
             rewrite_expr(list, local_prefix, local_defs, imports, index)?;
         }
+        Kind::Byte(i, text) => {
+            rewrite_expr(i, local_prefix, local_defs, imports, index)?;
+            rewrite_expr(text, local_prefix, local_defs, imports, index)?;
+        }
         Kind::Lit(_) | Kind::Read(_) => (),
         Kind::Call(name, args) => {
             for arg in args.iter_mut() {

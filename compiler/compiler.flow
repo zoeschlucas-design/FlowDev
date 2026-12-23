@@ -1,0 +1,391 @@
+# FlowB Bytecode Emitter written in Flow
+# Lowers a checked canonical preorder IR stream into FlowB 0.1/0.2 hex bytes.
+
+Define hex digit with n as whole number returning text
+    If n is 0
+        Return "0"
+    Otherwise if n is 1
+        Return "1"
+    Otherwise if n is 2
+        Return "2"
+    Otherwise if n is 3
+        Return "3"
+    Otherwise if n is 4
+        Return "4"
+    Otherwise if n is 5
+        Return "5"
+    Otherwise if n is 6
+        Return "6"
+    Otherwise if n is 7
+        Return "7"
+    Otherwise if n is 8
+        Return "8"
+    Otherwise if n is 9
+        Return "9"
+    Otherwise if n is 10
+        Return "a"
+    Otherwise if n is 11
+        Return "b"
+    Otherwise if n is 12
+        Return "c"
+    Otherwise if n is 13
+        Return "d"
+    Otherwise if n is 14
+        Return "e"
+    End if
+    Return "f"
+End definition
+
+Define hex u8 with n as whole number returning text
+    Set hi to 0
+    Set rem to n
+    If rem is at least 128
+        Increase hi by 8
+        Decrease rem by 128
+    End if
+    If rem is at least 64
+        Increase hi by 4
+        Decrease rem by 64
+    End if
+    If rem is at least 32
+        Increase hi by 2
+        Decrease rem by 32
+    End if
+    If rem is at least 16
+        Increase hi by 1
+        Decrease rem by 16
+    End if
+    Return result of hex digit with (hi) followed by result of hex digit with (rem)
+End definition
+
+Define div256 with n as whole number returning whole number
+    If n is below 256
+        Return 0
+    End if
+    Set quot to 0
+    Set rem to n
+    Set bit to 1
+    Set step to 256
+    While step is at most rem
+        If step is greater than 4611686018427387903
+            Break
+        End if
+        Set dbl step to step multiplied by 2
+        If dbl step is greater than rem
+            Break
+        End if
+        Set step to dbl step
+        Set bit to bit multiplied by 2
+    End while
+    While bit is greater than 0
+        If rem is at least step
+            Decrease rem by step
+            Increase quot by bit
+        End if
+        If bit is 1
+            Break
+        End if
+        Set bit to result of half pow2 with (bit)
+        Set step to bit multiplied by 256
+    End while
+    Return quot
+End definition
+
+Define half pow2 with p as whole number returning whole number
+    Set cur to 1
+    While cur multiplied by 2 is below p
+        Set cur to cur multiplied by 2
+    End while
+    Return cur
+End definition
+
+Define hex u32 with n as whole number returning text
+    If n is below 256
+        Return result of hex u8 with (n) followed by "000000"
+    End if
+    Set q1 to result of div256 with (n)
+    Set b0 to n minus q1 multiplied by 256
+    If q1 is below 256
+        Return result of hex u8 with (b0) followed by result of hex u8 with (q1) followed by "0000"
+    End if
+    Set q2 to result of div256 with (q1)
+    Set b1 to q1 minus q2 multiplied by 256
+    Set q3 to result of div256 with (q2)
+    Set b2 to q2 minus q3 multiplied by 256
+    Set b3 to q3
+    Return result of hex u8 with (b0) followed by result of hex u8 with (b1) followed by result of hex u8 with (b2) followed by result of hex u8 with (b3)
+End definition
+
+Define hex i64 with n as whole number returning text
+    If n is at least 0
+        Set cur to n
+        Set out to ""
+        Repeat 8 times
+            Set q to result of div256 with (cur)
+            Set b to cur minus q multiplied by 256
+            Set out to out followed by result of hex u8 with (b)
+            Set cur to q
+        End repeat
+        Return out
+    End if
+    # Two's complement for negative i64 without overflow: p = -(n + 1) >= 0, bytes = 255 - byte_k(p)
+    Set cur to 0 minus (n plus 1)
+    Set out to ""
+    Repeat 8 times
+        Set q to result of div256 with (cur)
+        Set b to 255 minus (cur minus q multiplied by 256)
+        Set out to out followed by result of hex u8 with (b)
+        Set cur to q
+    End repeat
+    Return out
+End definition
+
+Define hex ascii with s as text returning text
+    Set len to length of s
+    Set out to result of hex u32 with (len)
+    Set idx to 1
+    While idx is at most len
+        Set b to byte idx of s
+        Set out to out followed by result of hex u8 with (b)
+        Increase idx by 1
+    End while
+    Return out
+End definition
+
+Define parse int str with s as text returning whole number
+    Set len to length of s
+    If len is 0
+        Return 0
+    End if
+    Set idx to 1
+    Set neg to false
+    Set first b to byte 1 of s
+    If first b is 45
+        Set neg to true
+        Set idx to 2
+    End if
+    Set acc to 0
+    While idx is at most len
+        Set d to (byte idx of s) minus 48
+        If neg
+            Set acc to acc multiplied by 10 minus d
+        Otherwise
+            Set acc to acc multiplied by 10 plus d
+        End if
+        Increase idx by 1
+    End while
+    Return acc
+End definition
+
+Define emit flowb with ir as list of text
+    Set total to length of ir
+    If total is below 3
+        Say "FLOW_ERR:4001:1:1:Empty IR stream"
+        Return
+    End if
+    Set status to item 1 of ir
+    If status is not "OK"
+        Say "FLOW_ERR:" followed by item 2 of ir followed by ":" followed by item 3 of ir followed by ":" followed by item 4 of ir followed by ":" followed by item 5 of ir
+        Return
+    End if
+    Say "FLOWB_HEX_BEGIN"
+    Set uses coll to item 2 of ir
+    Set def count to result of parse int str with (item 3 of ir)
+    Set buf to "464c4f5742"
+    If uses coll is "1"
+        Set buf to buf followed by "020001"
+    Otherwise
+        Set buf to buf followed by "010001"
+    End if
+    Set buf to buf followed by result of hex u32 with (def count)
+    Set cur to 4
+    While cur is at most total
+        Set tag to item cur of ir
+        Increase cur by 1
+        If tag is "DEF"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Set rty to result of parse int str with (item (cur plus 3) of ir)
+            Set pcnt to result of parse int str with (item (cur plus 4) of ir)
+            Increase cur by 5
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by result of hex ascii with (nm) followed by result of hex u8 with (rty) followed by result of hex u32 with (pcnt)
+            Repeat pcnt times
+                Set pnm to item cur of ir
+                Set pty to result of parse int str with (item (cur plus 1) of ir)
+                Increase cur by 2
+                Set buf to buf followed by result of hex ascii with (pnm) followed by result of hex u8 with (pty)
+            End repeat
+        Otherwise if tag is "BLK"
+            Set scnt to result of parse int str with (item cur of ir)
+            Increase cur by 1
+            Set buf to buf followed by result of hex u32 with (scnt)
+        Otherwise if tag is "S_SAY"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "20"
+        Otherwise if tag is "S_SET"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Set ty to result of parse int str with (item (cur plus 3) of ir)
+            Increase cur by 4
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "21" followed by result of hex ascii with (nm) followed by result of hex u8 with (ty)
+        Otherwise if tag is "S_ASK"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set plen to result of parse int str with (item (cur plus 2) of ir)
+            Set phex to item (cur plus 3) of ir
+            Set nm to item (cur plus 4) of ir
+            Set ty to result of parse int str with (item (cur plus 5) of ir)
+            Increase cur by 6
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "22" followed by result of hex u32 with (plen) followed by phex followed by result of hex ascii with (nm) followed by result of hex u8 with (ty)
+        Otherwise if tag is "S_IF"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set acnt to result of parse int str with (item (cur plus 2) of ir)
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "23" followed by result of hex u32 with (acnt)
+        Otherwise if tag is "S_ARM"
+            Set hasc to item cur of ir
+            Increase cur by 1
+            If hasc is "1"
+                Set buf to buf followed by "01"
+            Otherwise
+                Set buf to buf followed by "00"
+            End if
+        Otherwise if tag is "S_REP"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "24"
+        Otherwise if tag is "S_WHL"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "25"
+        Otherwise if tag is "S_RUN"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Set acnt to result of parse int str with (item (cur plus 3) of ir)
+            Increase cur by 4
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "26" followed by result of hex ascii with (nm) followed by result of hex u32 with (acnt)
+        Otherwise if tag is "S_RETV"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "27"
+        Otherwise if tag is "S_RET"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "28"
+        Otherwise if tag is "S_BRK"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "29"
+        Otherwise if tag is "S_CNT"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "2a"
+        Otherwise if tag is "S_HLT"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "2b"
+        Otherwise if tag is "S_APP"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "2c" followed by result of hex ascii with (nm)
+        Otherwise if tag is "E_WHL"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set v to result of parse int str with (item (cur plus 2) of ir)
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "01" followed by result of hex i64 with (v)
+        Otherwise if tag is "E_DEC"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set v to result of parse int str with (item (cur plus 2) of ir)
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "02" followed by result of hex i64 with (v)
+        Otherwise if tag is "E_TXT"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set tlen to result of parse int str with (item (cur plus 2) of ir)
+            Set thex to item (cur plus 3) of ir
+            Increase cur by 4
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "03" followed by result of hex u32 with (tlen) followed by thex
+        Otherwise if tag is "E_TRU"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "04"
+        Otherwise if tag is "E_FLS"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "05"
+        Otherwise if tag is "E_NTH"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "06"
+        Otherwise if tag is "E_RD"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "07" followed by result of hex ascii with (nm)
+        Otherwise if tag is "E_CALL"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set nm to item (cur plus 2) of ir
+            Set acnt to result of parse int str with (item (cur plus 3) of ir)
+            Increase cur by 4
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "08" followed by result of hex ascii with (nm) followed by result of hex u32 with (acnt)
+        Otherwise if tag is "E_LIST"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set ety to result of parse int str with (item (cur plus 2) of ir)
+            Set icnt to result of parse int str with (item (cur plus 3) of ir)
+            Increase cur by 4
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "09" followed by result of hex u8 with (ety) followed by result of hex u32 with (icnt)
+        Otherwise if tag is "E_ITEM"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "0a"
+        Otherwise if tag is "E_LEN"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "0b"
+        Otherwise if tag is "E_BYTE"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by "0c"
+        Otherwise if tag is "E_OP"
+            Set ln to result of parse int str with (item cur of ir)
+            Set cl to result of parse int str with (item (cur plus 1) of ir)
+            Set opc to result of parse int str with (item (cur plus 2) of ir)
+            Increase cur by 3
+            Set buf to buf followed by result of hex u32 with (ln) followed by result of hex u32 with (cl) followed by result of hex u8 with (opc)
+        End if
+        If length of buf is at least 128
+            Say buf
+            Set buf to ""
+        End if
+    End while
+    If length of buf is greater than 0
+        Say buf
+    End if
+    Say "FLOWB_HEX_END"
+End definition

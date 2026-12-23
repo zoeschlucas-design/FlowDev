@@ -28,6 +28,7 @@ pub enum Kind {
     List(Ty, Vec<Expr>),
     Item(Box<Expr>, Box<Expr>),
     Length(Box<Expr>),
+    Byte(Box<Expr>, Box<Expr>),
     Map(Ty, Ty, Vec<(Expr, Expr)>),
     MapGet(Box<Expr>, Box<Expr>),
     MapHas(Box<Expr>, Box<Expr>),

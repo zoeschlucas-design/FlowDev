@@ -62,7 +62,7 @@ fn expr_needs_v3(e: &Expr) -> bool {
         Kind::List(t, items) => {
             ty_needs_v3(t) || primitive_tag(t).is_none() || items.iter().any(expr_needs_v3)
         }
-        Kind::Item(a, b) => expr_needs_v3(a) || expr_needs_v3(b),
+        Kind::Item(a, b) | Kind::Byte(a, b) => expr_needs_v3(a) || expr_needs_v3(b),
         Kind::Length(a) => expr_needs_v3(a),
         Kind::Map(..)
         | Kind::MapGet(..)
@@ -197,8 +197,14 @@ impl Writer {
                 self.byte(11);
                 self.expr(list)
             }
-            Kind::Map(k_ty, v_ty, entries) => {
+            Kind::Byte(i, text) => {
+                self.collections();
                 self.byte(12);
+                self.expr(i);
+                self.expr(text)
+            }
+            Kind::Map(k_ty, v_ty, entries) => {
+                self.byte(33);
                 self.ty(Some(k_ty));
                 self.ty(Some(v_ty));
                 self.count(entries.len());
@@ -604,19 +610,12 @@ impl Reader<'_> {
                 self.log(at, p, "LENGTH");
                 Kind::Length(Box::new(self.expr(depth + 1)?))
             }
-            12 if self.version >= 3 => {
-                let k_ty = self.required()?;
-                let v_ty = self.required()?;
-                let n = self.count()?;
-                if n > 256 {
-                    return Err("Too many map entries");
-                }
-                self.log(at, p, format_args!("MAP {k_ty:?} -> {v_ty:?} ({n})"));
-                let mut entries = Vec::with_capacity(n);
-                for _ in 0..n {
-                    entries.push((self.expr(depth + 1)?, self.expr(depth + 1)?));
-                }
-                Kind::Map(k_ty, v_ty, entries)
+            12 if self.version >= 2 => {
+                self.log(at, p, "BYTE");
+                Kind::Byte(
+                    Box::new(self.expr(depth + 1)?),
+                    Box::new(self.expr(depth + 1)?),
+                )
             }
             13 if self.version >= 3 => {
                 self.log(at, p, "MAP_GET");
@@ -661,6 +660,20 @@ impl Reader<'_> {
                 let vname = self.name()?;
                 self.log(at, p, format_args!("CHOICE {ename}::{vname}"));
                 Kind::EnumLit(ename, vname)
+            }
+            33 if self.version >= 3 => {
+                let k_ty = self.required()?;
+                let v_ty = self.required()?;
+                let n = self.count()?;
+                if n > 256 {
+                    return Err("Too many map entries");
+                }
+                self.log(at, p, format_args!("MAP {k_ty:?} -> {v_ty:?} ({n})"));
+                let mut entries = Vec::with_capacity(n);
+                for _ in 0..n {
+                    entries.push((self.expr(depth + 1)?, self.expr(depth + 1)?));
+                }
+                Kind::Map(k_ty, v_ty, entries)
             }
             16..=29 => {
                 let op = OPS[(op - 16) as usize];

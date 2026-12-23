@@ -73,6 +73,7 @@ fn check_expr(e: &Expr, depth: usize, stats: &mut FrameStats, allow_lit_text: bo
         Kind::List(_, _) => return Err(heap_err(e.p, "list literal")),
         Kind::Item(_, _) => return Err(heap_err(e.p, "dynamic list indexing")),
         Kind::Length(_) => return Err(heap_err(e.p, "dynamic list length")),
+        Kind::Byte(_, _) => return Err(heap_err(e.p, "dynamic text byte access")),
         Kind::Map(..) => return Err(heap_err(e.p, "map literal")),
         Kind::MapGet(..) => return Err(heap_err(e.p, "dynamic map lookup")),
         Kind::MapHas(..) => return Err(heap_err(e.p, "dynamic map lookup")),

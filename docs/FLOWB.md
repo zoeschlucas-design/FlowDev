@@ -33,4 +33,4 @@ The loader rejects unsupported versions, truncation, unknown tags, invalid names
 
 ## Collections format 2
 
-Images containing list operations or list types use format byte 02. This explicitly selects the collections instruction set at load time. Format 1 rejects those tags. Types 6–10 correspond to lists of the five scalar types in order. Expression 9 takes a scalar type and counted element expressions, 10 takes index then list expressions, and 11 takes a list expression. Statement 44 stores a destination name then an append value expression. All are checked before execution.
+Images containing list operations or list types use format byte 02. This explicitly selects the collections instruction set at load time. Format 1 rejects those tags. Types 6–10 correspond to lists of the five scalar types in order. Expression 9 takes a scalar type and counted element expressions, 10 takes index then list expressions, 11 takes a list or text expression (element count or UTF-8 byte length), and 12 takes a 1-based whole index then a text expression (UTF-8 byte 0..255). Statement 44 stores a destination name then an append value expression. All are checked before execution.

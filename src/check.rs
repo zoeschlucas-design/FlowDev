@@ -142,8 +142,18 @@ impl Scope<'_> {
                 compatible(index.p, &idx_ty, &Ty::Whole)?;
                 self.expr(list, ready)?.element(p)?
             }
-            Kind::Length(list) => {
-                self.expr(list, ready)?.element(p)?;
+            Kind::Length(target) => {
+                let t = self.expr(target, ready)?;
+                if t != Ty::Text {
+                    t.element(p)?;
+                }
+                Ty::Whole
+            }
+            Kind::Byte(index, text) => {
+                let idx_ty = self.expr(index, ready)?;
+                compatible(index.p, &idx_ty, &Ty::Whole)?;
+                let txt_ty = self.expr(text, ready)?;
+                compatible(text.p, &txt_ty, &Ty::Text)?;
                 Ty::Whole
             }
             Kind::Map(k_ty, v_ty, entries) => {

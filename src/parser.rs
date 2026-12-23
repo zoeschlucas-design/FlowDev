@@ -87,7 +87,8 @@ impl<'a> Line<'a> {
     }
     fn reserved(&self) -> bool {
         registry().reserved.contains(self.key())
-            || (self.collections && matches!(self.key(), "append" | "list" | "length" | "item"))
+            || (self.collections
+                && matches!(self.key(), "append" | "list" | "length" | "item" | "byte"))
             || (self.modules && matches!(self.key(), "use" | "export"))
     }
     fn call_target(&mut self) -> Res<(Option<String>, String)> {
@@ -124,7 +125,8 @@ impl<'a> Line<'a> {
             }
             if !k.starts_with(|c: char| c.is_ascii_alphabetic())
                 || registry().reserved.contains(k)
-                || (self.collections && matches!(k, "append" | "list" | "length" | "item"))
+                || (self.collections
+                    && matches!(k, "append" | "list" | "length" | "item" | "byte"))
             {
                 return false;
             }
@@ -261,6 +263,12 @@ impl<'a> Line<'a> {
         }
         if self.key() == "choice" && self.has_ahead_at_top("of") {
             return self.choice_of(p);
+        }
+        if self.collections && self.take("byte") {
+            let index = self.expr(0)?;
+            self.need("of")?;
+            let x = Expr::new(self.t().p, Kind::Read(self.name()?));
+            return Ok(Expr::new(p, Kind::Byte(Box::new(index), Box::new(x))));
         }
         if self.take("result of") {
             return self.result_of(p);
