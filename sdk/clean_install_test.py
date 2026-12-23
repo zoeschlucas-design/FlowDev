@@ -60,6 +60,8 @@ def run_clean_install_test(bundle: Path, root: Path) -> None:
 
         fixtures = root / "tests/fixtures"
         for src in sorted((prefix / "examples").glob("*.flow")):
+            if '\nExtern "' in src.read_text(encoding="utf8") or src.read_text(encoding="utf8").startswith('Extern "'):
+                continue
             expected = (fixtures / (src.stem + ".stdout")).read_bytes()
             direct = subprocess.run(["flow", str(src)], env=tool_env, cwd=work, check=True, capture_output=True, timeout=10)
             if direct.stdout != expected or direct.stderr:

@@ -1,0 +1,8 @@
+{"op":"dom.create","id":"counter-card","tag":"section","parent":"app"}
+{"op":"dom.create","id":"counter-title","tag":"h2","parent":"counter-card","text":"Flow Web Counter"}
+{"op":"dom.create","id":"counter-value","tag":"p","parent":"counter-card","text":"Count: 0"}
+{"op":"dom.create","id":"counter-inc","tag":"button","parent":"counter-card","text":"Increment"}
+{"op":"dom.on","id":"counter-inc","event":"click","action":"increment"}
+{"op":"dom.text","id":"counter-value","text":"Count: 1"}
+{"op":"dom.text","id":"counter-value","text":"Count: 2"}
+{"op":"dom.text","id":"counter-value","text":"Count: 3"}

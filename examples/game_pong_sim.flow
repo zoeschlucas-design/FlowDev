@@ -1,0 +1,50 @@
+# Flow 2D Game C-ABI Example — Deterministic Multi-Frame Pong Simulation
+# Run with:
+#   flow ffi examples/game_pong_sim.flow --allow-ffi gfx=/path/to/libflow_gfx.so
+
+Extern "flow_gfx_create" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_destroy" from "gfx" (whole) -> whole
+Extern "flow_gfx_clear" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_fill_rect" from "gfx" (whole, whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_draw_line" from "gfx" (whole, whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_fill_circle" from "gfx" (whole, whole, whole, whole, whole) -> whole
+Extern "flow_gfx_get_pixel" from "gfx" (whole, whole, whole) -> whole
+Extern "flow_gfx_push_key" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_poll_key" from "gfx" (whole) -> whole
+Extern "flow_gfx_tick" from "gfx" (whole, whole) -> whole
+Extern "flow_gfx_save_ppm" from "gfx" (whole, buffer) -> whole
+Extern "flow_gfx_present" from "gfx" (whole) -> whole
+
+# 1. Create a 320x180 arena surface and queue deterministic inputs ('W'=87, Down=40)
+Let "ctx" = Call "gfx" "flow_gfx_create" (320, 180)
+Call "gfx" "flow_gfx_push_key" (var "ctx", 87)
+Call "gfx" "flow_gfx_push_key" (var "ctx", 40)
+Call "gfx" "flow_gfx_poll_key" (var "ctx")
+Call "gfx" "flow_gfx_poll_key" (var "ctx")
+Call "gfx" "flow_gfx_poll_key" (var "ctx")
+
+# 2. Frame 1
+Call "gfx" "flow_gfx_tick" (var "ctx", 16)
+Call "gfx" "flow_gfx_clear" (var "ctx", 0x090D16FF)
+Call "gfx" "flow_gfx_draw_line" (var "ctx", 160, 0, 160, 179, 0x334155FF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 16, 64, 8, 48, 0x38BDF8FF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 296, 72, 8, 48, 0xF43F5EFF)
+Call "gfx" "flow_gfx_fill_circle" (var "ctx", 120, 90, 6, 0xF8FAFCFF)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 20, 80)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 300, 90)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 120, 90)
+Call "gfx" "flow_gfx_save_ppm" (var "ctx", text "game_pong_frame1.ppm")
+Call "gfx" "flow_gfx_present" (var "ctx")
+
+# 3. Frame 2 (paddles & ball advance)
+Call "gfx" "flow_gfx_tick" (var "ctx", 16)
+Call "gfx" "flow_gfx_clear" (var "ctx", 0x090D16FF)
+Call "gfx" "flow_gfx_draw_line" (var "ctx", 160, 0, 160, 179, 0x334155FF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 16, 52, 8, 48, 0x38BDF8FF)
+Call "gfx" "flow_gfx_fill_rect" (var "ctx", 296, 84, 8, 48, 0xF43F5EFF)
+Call "gfx" "flow_gfx_fill_circle" (var "ctx", 184, 104, 6, 0xF8FAFCFF)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 120, 90)
+Call "gfx" "flow_gfx_get_pixel" (var "ctx", 184, 104)
+Call "gfx" "flow_gfx_save_ppm" (var "ctx", text "game_pong_frame2.ppm")
+Call "gfx" "flow_gfx_present" (var "ctx")
+Call "gfx" "flow_gfx_destroy" (var "ctx")

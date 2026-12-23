@@ -1,0 +1,27 @@
+{"op":"dom.create","id":"pong-canvas","tag":"canvas","parent":"app","attrs":{"width":320,"height":180}}
+{"op":"dom.on","id":"pong-canvas","event":"keydown","action":"paddle-move"}
+{"op":"canvas.clear","id":"pong-canvas","color":"#090d16"}
+{"op":"canvas.line","id":"pong-canvas","x1":160,"y1":0,"x2":160,"y2":180,"color":"#334155","width":2}
+{"op":"canvas.rect","id":"pong-canvas","x":16,"y":60,"w":8,"h":48,"color":"#38bdf8"}
+{"op":"canvas.rect","id":"pong-canvas","x":296,"y":71,"w":8,"h":48,"color":"#f43f5e"}
+{"op":"canvas.circle","id":"pong-canvas","x":124,"y":82,"r":6,"color":"#f8fafc"}
+{"op":"canvas.text","id":"pong-canvas","x":16,"y":22,"text":"Frame 1 | Score 0","color":"#e2e8f0","font":"14px monospace"}
+{"op":"canvas.clear","id":"pong-canvas","color":"#090d16"}
+{"op":"canvas.line","id":"pong-canvas","x1":160,"y1":0,"x2":160,"y2":180,"color":"#334155","width":2}
+{"op":"canvas.rect","id":"pong-canvas","x":16,"y":56,"w":8,"h":48,"color":"#38bdf8"}
+{"op":"canvas.rect","id":"pong-canvas","x":296,"y":74,"w":8,"h":48,"color":"#f43f5e"}
+{"op":"canvas.circle","id":"pong-canvas","x":148,"y":94,"r":6,"color":"#f8fafc"}
+{"op":"canvas.text","id":"pong-canvas","x":16,"y":22,"text":"Frame 2 | Score 0","color":"#e2e8f0","font":"14px monospace"}
+{"op":"canvas.clear","id":"pong-canvas","color":"#090d16"}
+{"op":"canvas.line","id":"pong-canvas","x1":160,"y1":0,"x2":160,"y2":180,"color":"#334155","width":2}
+{"op":"canvas.rect","id":"pong-canvas","x":16,"y":52,"w":8,"h":48,"color":"#38bdf8"}
+{"op":"canvas.rect","id":"pong-canvas","x":296,"y":77,"w":8,"h":48,"color":"#f43f5e"}
+{"op":"canvas.circle","id":"pong-canvas","x":172,"y":106,"r":6,"color":"#f8fafc"}
+{"op":"canvas.text","id":"pong-canvas","x":16,"y":22,"text":"Frame 3 | Score 0","color":"#e2e8f0","font":"14px monospace"}
+{"op":"canvas.clear","id":"pong-canvas","color":"#090d16"}
+{"op":"canvas.line","id":"pong-canvas","x1":160,"y1":0,"x2":160,"y2":180,"color":"#334155","width":2}
+{"op":"canvas.rect","id":"pong-canvas","x":16,"y":48,"w":8,"h":48,"color":"#38bdf8"}
+{"op":"canvas.rect","id":"pong-canvas","x":296,"y":80,"w":8,"h":48,"color":"#f43f5e"}
+{"op":"canvas.circle","id":"pong-canvas","x":196,"y":118,"r":6,"color":"#f8fafc"}
+{"op":"canvas.text","id":"pong-canvas","x":16,"y":22,"text":"Frame 4 | Score 0","color":"#e2e8f0","font":"14px monospace"}
+{"op":"loop.raf","fps":60,"frames":4,"action":"tick"}

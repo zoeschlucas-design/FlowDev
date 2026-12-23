@@ -104,7 +104,7 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     if !runtime_only && args.first().is_some_and(|s| s == "compose") {
         return compose::run(&args[1..], collections);
     }
-    if !runtime_only && args.first().is_some_and(|s| s == "ffi") {
+    if !runtime_only && args.first().is_some_and(|s| s == "ffi" || s == "--ffi") {
         return ffi::run_cli(&args[1..]);
     }
     if !runtime_only && args.first().is_some_and(|s| s == "lowlevel") {

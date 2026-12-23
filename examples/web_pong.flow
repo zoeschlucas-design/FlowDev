@@ -1,0 +1,40 @@
+# Flow Browser 2D Game Example — Pong Canvas Render Stream
+# Emits JSON-lines Canvas2D + requestAnimationFrame commands for web/flow-web-runtime.js.
+# Runs via: flow run examples/web_pong.flow
+# Or compiles to Wasm via: flow wasm examples/web_pong.flow -o web_pong.wasm
+
+Say "{\"op\":\"dom.create\",\"id\":\"pong-canvas\",\"tag\":\"canvas\",\"parent\":\"app\",\"attrs\":{\"width\":320,\"height\":180}}"
+Say "{\"op\":\"dom.on\",\"id\":\"pong-canvas\",\"event\":\"keydown\",\"action\":\"paddle-move\"}"
+
+Set ball x to 100
+Set ball y to 70
+Set vx to 24
+Set vy to 12
+Set left y to 64
+Set right y to 68
+Set score to 0
+Set frame to 0
+
+Repeat 4 times
+    Add 1 to frame
+    Add vx to ball x
+    Add vy to ball y
+    If ball y is greater than 168
+        Set vy to -12
+        Set ball y to 168
+    End if
+    If ball x is greater than 280
+        Add 1 to score
+        Set vx to -24
+    End if
+    Subtract 4 from left y
+    Add 3 to right y
+    Say "{\"op\":\"canvas.clear\",\"id\":\"pong-canvas\",\"color\":\"#090d16\"}"
+    Say "{\"op\":\"canvas.line\",\"id\":\"pong-canvas\",\"x1\":160,\"y1\":0,\"x2\":160,\"y2\":180,\"color\":\"#334155\",\"width\":2}"
+    Say "{\"op\":\"canvas.rect\",\"id\":\"pong-canvas\",\"x\":16,\"y\":" followed by left y followed by ",\"w\":8,\"h\":48,\"color\":\"#38bdf8\"}"
+    Say "{\"op\":\"canvas.rect\",\"id\":\"pong-canvas\",\"x\":296,\"y\":" followed by right y followed by ",\"w\":8,\"h\":48,\"color\":\"#f43f5e\"}"
+    Say "{\"op\":\"canvas.circle\",\"id\":\"pong-canvas\",\"x\":" followed by ball x followed by ",\"y\":" followed by ball y followed by ",\"r\":6,\"color\":\"#f8fafc\"}"
+    Say "{\"op\":\"canvas.text\",\"id\":\"pong-canvas\",\"x\":16,\"y\":22,\"text\":\"Frame " followed by frame followed by " | Score " followed by score followed by "\",\"color\":\"#e2e8f0\",\"font\":\"14px monospace\"}"
+End repeat
+
+Say "{\"op\":\"loop.raf\",\"fps\":60,\"frames\":4,\"action\":\"tick\"}"

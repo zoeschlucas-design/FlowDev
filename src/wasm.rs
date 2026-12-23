@@ -198,26 +198,17 @@ impl Code {
         self.int(POOL);
         self.op(&[0x20, 4, 0x6b]);
     }
-    fn say(&mut self, e: &Expr) -> Res<()> {
-        self.op(&[0x23, 0, 0x21, 6]);
+    fn say_part(&mut self, e: &Expr) -> Res<()> {
         match &e.kind {
+            Kind::Apply(Op::Concat, args) => {
+                self.tick();
+                self.say_part(&args[0])?;
+                self.say_part(&args[1])?;
+            }
             Kind::Lit(v) => {
                 self.tick();
                 self.literal(&v.display());
-            }
-            Kind::Apply(Op::Concat, args) => {
-                let Kind::Lit(Value::Text(prefix)) = &args[0].kind else {
-                    return Err(unsupported(e.p));
-                };
-                if args[1].ty != Some(Ty::Whole) {
-                    return Err(unsupported(e.p));
-                }
-                self.tick();
-                self.tick();
-                self.expr(&args[1])?;
-                self.literal(prefix);
                 self.copy();
-                self.digits();
             }
             _ => {
                 self.expr(e)?;
@@ -229,13 +220,19 @@ impl Code {
                     self.literal("false");
                     self.copy();
                     self.op(&[11]);
-                    self.literal("");
-                } else {
+                } else if e.ty == Some(Ty::Whole) {
                     self.digits();
+                    self.copy();
+                } else {
+                    return Err(unsupported(e.p));
                 }
             }
         }
-        self.copy();
+        Ok(())
+    }
+    fn say(&mut self, e: &Expr) -> Res<()> {
+        self.op(&[0x23, 0, 0x21, 6]);
+        self.say_part(e)?;
         self.literal("\n");
         self.copy();
         self.op(&[0x20, 6, 0x24, 0]);
