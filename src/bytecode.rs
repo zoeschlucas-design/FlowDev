@@ -100,6 +100,7 @@ impl Writer {
                 self.text(n);
                 self.args(args)
             }
+            Kind::QualifiedCall(..) => unreachable!("qualified calls are lowered before encoding"),
             Kind::Apply(op, args) => {
                 self.byte(16 + OPS.iter().position(|x| x == op).unwrap() as u8);
                 for arg in args {
@@ -155,6 +156,9 @@ impl Writer {
                     self.byte(38);
                     self.text(n);
                     self.args(args)
+                }
+                Stmt::QualifiedRun(..) => {
+                    unreachable!("qualified calls are lowered before encoding")
                 }
                 Stmt::Return(e) => {
                     self.byte(if e.is_some() { 39 } else { 40 });
@@ -267,7 +271,7 @@ impl Reader<'_> {
         if line == 0 || col == 0 || line > 8388609 || col > 8388609 || self.nodes > 500000 {
             return Err("Invalid position or instruction limit exceeded");
         }
-        Ok(Pos { line, col })
+        Ok(Pos { file: 0, line, col })
     }
     fn log(&mut self, offset: usize, p: Pos, op: impl std::fmt::Display) {
         if let Some(list) = &mut self.listing {
@@ -488,7 +492,13 @@ pub fn decode(data: &[u8], list: bool) -> Valid<(check::Typed, Option<String>)> 
     if !r.data.is_empty() {
         return Err("Trailing bytecode");
     }
-    let typed = check::analyze(Program { body, defs, order })
-        .map_err(|_| "Invalid bytecode types, names or control flow")?;
+    let typed = check::analyze(Program {
+        body,
+        defs,
+        order,
+        imports: vec![],
+        exports: vec![],
+    })
+    .map_err(|_| "Invalid bytecode types, names or control flow")?;
     Ok((typed, r.listing))
 }

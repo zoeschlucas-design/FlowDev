@@ -1,0 +1,3 @@
+operation	preferred	alternatives	grammar	operands	version
+use	use		_ string as name	pinned package name and local alias	modules-1
+export	export		_ name	definition defined in the same module	modules-1

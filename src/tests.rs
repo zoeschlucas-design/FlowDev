@@ -108,9 +108,13 @@ assert!(matches!(runtime::run(typed,io::empty(),io::sink(),10000),Err(Error(_,30
 #[test]
 fn diagnostic_window_includes_offending_token() {
     let line = format!("{}bad", " ".repeat(500));
-    let msg = Pos { line: 1, col: 501 }
-        .err(1002, "Invalid")
-        .render("test.flow", &line);
+    let msg = Pos {
+        file: 0,
+        line: 1,
+        col: 501,
+    }
+    .err(1002, "Invalid")
+    .render("test.flow", &line);
     assert!(msg.ends_with("bad") && msg.len() < 200);
 }
 

@@ -9,16 +9,21 @@ struct Line<'a> {
     i: usize,
     end: usize,
     collections: bool,
+    modules: bool,
     depth: usize,
 }
 impl<'a> Line<'a> {
     fn new(tokens: &'a [Token], collections: bool) -> Self {
+        Self::with_profile(tokens, collections, false)
+    }
+    fn with_profile(tokens: &'a [Token], collections: bool, modules: bool) -> Self {
         Self {
             bindings: None,
             tokens,
             i: 0,
             end: tokens.len() - 1,
             collections,
+            modules,
             depth: 0,
         }
     }
@@ -72,6 +77,15 @@ impl<'a> Line<'a> {
     fn reserved(&self) -> bool {
         registry().reserved.contains(self.key())
             || (self.collections && matches!(self.key(), "append" | "list" | "length" | "item"))
+            || (self.modules && matches!(self.key(), "use" | "export"))
+    }
+    fn call_target(&mut self) -> Res<(Option<String>, String)> {
+        let first = self.name()?;
+        if self.modules && self.take("'s") {
+            Ok((Some(first), self.name()?))
+        } else {
+            Ok((None, first))
+        }
     }
     fn name(&mut self) -> Res<String> {
         let start = self.i;
@@ -153,7 +167,7 @@ impl<'a> Line<'a> {
             return Ok(Expr::new(p, Kind::Item(Box::new(index), Box::new(x))));
         }
         if self.take("result of") {
-            let name = self.name()?;
+            let (alias, name) = self.call_target()?;
             let args = if self.take("with") {
                 self.need("(")?;
                 let a = self.args()?;
@@ -162,7 +176,13 @@ impl<'a> Line<'a> {
             } else {
                 vec![]
             };
-            return Ok(Expr::new(p, Kind::Call(name, args)));
+            return Ok(Expr::new(
+                p,
+                match alias {
+                    Some(alias) => Kind::QualifiedCall(alias, name, args),
+                    None => Kind::Call(name, args),
+                },
+            ));
         }
         let v = if let Some(s) = &t.text {
             self.i += 1;
@@ -308,16 +328,19 @@ impl<'a> Line<'a> {
 struct Parser<'a> {
     bindings: Option<&'a specialize::Bindings>,
     collections: bool,
+    modules: bool,
     lines: Vec<Vec<Token>>,
     i: usize,
     defs: HashMap<String, Def>,
     order: Vec<String>,
+    imports: Vec<Import>,
+    exports: Vec<Export>,
 }
 impl Parser<'_> {
     fn block(&mut self, depth: usize) -> Res<Block> {
         let mut body = vec![];
         while let Some(tokens) = self.lines.get(self.i) {
-            let mut l = Line::new(tokens, self.collections);
+            let mut l = Line::with_profile(tokens, self.collections, self.modules);
             l.bindings = self.bindings;
             let p = l.t().p;
             if depth > 64 || tokens.len() > 257 {
@@ -328,6 +351,10 @@ impl Parser<'_> {
             }
             let (mut phrase, mut op) = if self.collections && l.key() == "append" {
                 ("append", "append")
+            } else if self.modules && l.key() == "use" {
+                ("use", "use")
+            } else if self.modules && l.key() == "export" {
+                ("export", "export")
             } else {
                 l.lookup()
             };
@@ -355,6 +382,8 @@ impl Parser<'_> {
                     | "break"
                     | "continue"
                     | "halt"
+                    | "use"
+                    | "export"
                     | "define"
                     | "if"
                     | "while"
@@ -373,6 +402,37 @@ impl Parser<'_> {
             }
             self.i += 1;
             let stmt = match op {
+                "use" => {
+                    if depth != 0 {
+                        return Err(p.err(1003, "Imports must be at top level"));
+                    }
+                    let package = l
+                        .t()
+                        .text
+                        .clone()
+                        .ok_or_else(|| l.t().p.err(1002, "Expected a quoted package name"))?;
+                    l.i += 1;
+                    l.need("as")?;
+                    let alias = l.name()?;
+                    l.finish()?;
+                    if self.imports.iter().any(|x| x.alias == alias) {
+                        return Err(p.err(2003, format!("Duplicate import alias '{alias}'")));
+                    }
+                    self.imports.push(Import { p, package, alias });
+                    continue;
+                }
+                "export" => {
+                    if depth != 0 {
+                        return Err(p.err(1003, "Exports must be at top level"));
+                    }
+                    let name = l.name()?;
+                    l.finish()?;
+                    if self.exports.iter().any(|x| x.name == name) {
+                        return Err(p.err(2003, format!("Duplicate export '{name}'")));
+                    }
+                    self.exports.push(Export { p, name });
+                    continue;
+                }
                 "define" => {
                     if depth != 0 {
                         return Err(p.err(1003, "Definitions must be at top level"));
@@ -428,7 +488,7 @@ impl Parser<'_> {
                         let Some(tokens) = self.lines.get(self.i) else {
                             break;
                         };
-                        let mut marker = Line::new(tokens, self.collections);
+                        let mut marker = Line::with_profile(tokens, self.collections, self.modules);
                         marker.bindings = self.bindings;
                         let (s, kind) = marker.lookup();
                         if !matches!(kind, "else" | "elseif") {
@@ -476,7 +536,14 @@ impl Parser<'_> {
                 } else {
                     Some(l.expr(0)?)
                 }),
-                "run" => Stmt::Run(l.name()?, if l.take("with") { l.args()? } else { vec![] }),
+                "run" => {
+                    let (alias, name) = l.call_target()?;
+                    let args = if l.take("with") { l.args()? } else { vec![] };
+                    match alias {
+                        Some(alias) => Stmt::QualifiedRun(alias, name, args),
+                        None => Stmt::Run(name, args),
+                    }
+                }
                 "ask" => {
                     let prompt = l
                         .t()
@@ -501,7 +568,7 @@ impl Parser<'_> {
     fn close(&mut self, phrase: &str, p: Pos) -> Res<()> {
         let error = |pos: Pos| pos.err(1003, format!("Expected '{phrase}'"));
         let tokens = self.lines.get(self.i).ok_or_else(|| error(p))?;
-        let mut l = Line::new(tokens, self.collections);
+        let mut l = Line::with_profile(tokens, self.collections, self.modules);
         l.bindings = self.bindings;
         if !l.take(phrase) {
             return Err(error(l.t().p));
@@ -512,26 +579,42 @@ impl Parser<'_> {
     }
 }
 pub fn parse(lines: Vec<Vec<Token>>, collections: bool) -> Res<Program> {
-    parse_bound(lines, collections, None)
+    parse_profile(lines, collections, false)
+}
+pub fn parse_profile(lines: Vec<Vec<Token>>, collections: bool, modules: bool) -> Res<Program> {
+    parse_bound_profile(lines, collections, modules, None)
 }
 fn parse_bound(
     lines: Vec<Vec<Token>>,
     collections: bool,
     bindings: Option<&specialize::Bindings>,
 ) -> Res<Program> {
+    parse_bound_profile(lines, collections, false, bindings)
+}
+fn parse_bound_profile(
+    lines: Vec<Vec<Token>>,
+    collections: bool,
+    modules: bool,
+    bindings: Option<&specialize::Bindings>,
+) -> Res<Program> {
     let mut parser = Parser {
         bindings,
         collections,
+        modules,
         lines,
         i: 0,
         defs: HashMap::new(),
         order: vec![],
+        imports: vec![],
+        exports: vec![],
     };
     let body = parser.block(0)?;
     Ok(Program {
         body,
         defs: parser.defs,
         order: parser.order,
+        imports: parser.imports,
+        exports: parser.exports,
     })
 }
 

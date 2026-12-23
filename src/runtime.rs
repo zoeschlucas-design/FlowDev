@@ -175,6 +175,7 @@ impl Vm<'_> {
             Kind::Lit(v) => v.clone(),
             Kind::Read(n) => env[n].clone(),
             Kind::Call(n, args) => self.call(e.p, n, args, env)?,
+            Kind::QualifiedCall(..) => unreachable!("qualified calls are lowered before execution"),
             Kind::Apply(op, args) => {
                 let left = self.eval(&args[0], env)?;
                 match (*op, &left) {
@@ -233,6 +234,9 @@ impl Vm<'_> {
                 }
                 Stmt::Run(n, args) => {
                     self.call(*p, n, args, env)?;
+                }
+                Stmt::QualifiedRun(..) => {
+                    unreachable!("qualified calls are lowered before execution")
                 }
                 Stmt::Return(e) => {
                     return Ok(Signal::Return(if let Some(x) = e {

@@ -2,13 +2,22 @@
 // retain their original spelling. Emit only semantically checked rewrites.
 use super::*;
 
-fn words(tokens: &[Token], collections: bool) -> String {
-    let mut l = Line::new(tokens, collections);
+fn words(tokens: &[Token], collections: bool, modules: bool) -> String {
+    let mut l = Line::with_profile(tokens, collections, modules);
     let mut text = String::new();
     while l.i < l.end {
         let token = l.t();
-        if !text.is_empty() && !text.ends_with('(') && !matches!(l.key(), "," | ")") {
+        if !text.is_empty()
+            && !text.ends_with('(')
+            && !matches!(l.key(), "," | ")")
+            && !(modules && l.key() == "'s")
+        {
             text.push(' ')
+        }
+        if modules && l.key() == "'s" {
+            text.push_str("'s");
+            l.i += 1;
+            continue;
         }
         let (phrase, op) = l.lookup();
         if !op.is_empty() {
@@ -21,15 +30,21 @@ fn words(tokens: &[Token], collections: bool) -> String {
     }
     text
 }
-fn statement(tokens: &[Token], collections: bool) -> (String, &'static str) {
-    let mut l = Line::new(tokens, collections);
+fn statement(tokens: &[Token], collections: bool, modules: bool) -> (String, &'static str) {
+    let mut l = Line::with_profile(tokens, collections, modules);
     let (phrase, op) = l.lookup();
     let render = |start: usize, end: usize| {
         // The slice includes one extra token as Line's end sentinel.
-        words(&tokens[start..=end], collections)
+        words(&tokens[start..=end], collections, modules)
     };
     if collections && l.key() == "append" {
         return (format!("Append {}", render(1, l.end)), "append");
+    }
+    if modules && l.key() == "use" {
+        return (format!("Use {}", render(1, l.end)), "use");
+    }
+    if modules && l.key() == "export" {
+        return (format!("Export {}", render(1, l.end)), "export");
     }
     if op.is_empty()
         || matches!(
@@ -70,9 +85,8 @@ fn statement(tokens: &[Token], collections: bool) -> (String, &'static str) {
     (s, op)
 }
 
-pub fn document(source: &str, collections: bool, unit: &str) -> Res<String> {
-    let before = compile_profile(source, collections)?;
-    let lines = lexer::lex(source)?;
+fn rewrite_lines(source: &str, collections: bool, modules: bool, unit: &str) -> Res<String> {
+    let lines = lexer::lex_in(source, 0, modules)?;
     let mut lines = lines.iter().peekable();
     let mut depth = 0usize;
     let mut out = String::new();
@@ -81,7 +95,7 @@ pub fn document(source: &str, collections: bool, unit: &str) -> Res<String> {
         let ending = &raw[row.len()..];
         if lines.peek().is_some_and(|ts| ts[0].p.line == i + 1) {
             let tokens = lines.next().unwrap();
-            let (s, op) = statement(tokens, collections);
+            let (s, op) = statement(tokens, collections, modules);
             let alt = matches!(op, "elseif" | "else");
             if alt || matches!(op, "endif" | "endwhile" | "endrepeat" | "enddef") {
                 depth -= 1
@@ -111,17 +125,48 @@ pub fn document(source: &str, collections: bool, unit: &str) -> Res<String> {
         out.push_str(ending);
         if out.len() > 8388608 {
             return Err(Pos {
+                file: 0,
                 line: i + 1,
                 col: 1,
             }
             .err(3008, "Formatted document exceeds 8 MiB"));
         }
     }
+    Ok(out)
+}
+
+pub fn document(source: &str, collections: bool, unit: &str) -> Res<String> {
+    let before = compile_profile(source, collections)?;
+    let out = rewrite_lines(source, collections, false, unit)?;
     let after = compile_profile(&out, collections)?;
     if bytecode::normalized(before) != bytecode::normalized(after) {
-        return Err(
-            Pos { line: 1, col: 1 }.err(1004, "Cannot format without changing program meaning")
-        );
+        return Err(Pos {
+            file: 0,
+            line: 1,
+            col: 1,
+        }
+        .err(1004, "Cannot format without changing program meaning"));
+    }
+    Ok(out)
+}
+
+pub fn document_modules(
+    path: &str,
+    source: &str,
+    collections: bool,
+    unit: &str,
+) -> Result<String, String> {
+    let (before, _) = modules::compile_source(path, source, collections)?;
+    let out = rewrite_lines(source, collections, true, unit).map_err(|e| e.render(path, source))?;
+    let (after, _) = modules::compile_source(path, &out, collections)?;
+    if bytecode::normalized(before) != bytecode::normalized(after) {
+        return Err(Pos {
+            file: 0,
+            line: 1,
+            col: 1,
+        }
+        .err(1004, "Cannot format without changing program meaning")
+        .render(path, source));
     }
     Ok(out)
 }

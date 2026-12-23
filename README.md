@@ -54,7 +54,7 @@ cargo test --locked
 cargo test --release --lib benchmark -- --ignored --nocapture
 ```
 
-See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project instructions. Distribution licensing remains with Lucas.
+See [AGENTS.md](AGENTS.md) and [CODEX_START.md](CODEX_START.md) for project instructions. Licensed under the [MIT License](LICENSE).
 
 ## Visual Studio Code
 

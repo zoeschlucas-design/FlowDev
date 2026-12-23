@@ -192,3 +192,13 @@ Licensing: README.md records that distribution licensing remains with Lucas, so 
 CI: the cancelled macOS jobs on recent runs never started. GitHub reported "The job was not acquired by Runner of type hosted even after multiple attempts" with a macOS arm64 capacity notice, so no workflow timeout or cache change would fix it. The workflow is unchanged.
 
 Linux x64, Rust 1.100.1: formatting, strict Clippy, debug and release tests, 33 Wasm parity cases, five editor tests, SDK verification and all five examples passed. See the release commit for counts. Modules remain held for Lucas's review of docs/MODULES-PROPOSAL.md.
+
+## Phase 2A · MIT license and opt-in local modules (`--modules`)
+
+Added the MIT `LICENSE` (`Copyright (c) 2026 Lucas John Zoesch`) at the repository root and updated `Cargo.toml` (`license="MIT"`) and `README.md`.
+
+Implemented Flow's approved opt-in local module profile (`--modules`, `vocabulary/modules.tsv`, `src/modules.rs`) while keeping the default v0.1 grammar and FlowB 0.1 binary format completely unchanged:
+- Lexer (`src/lexer.rs`) and parser (`src/parser.rs`) support `Use "<pkg>" as <alias>`, `Export <name>`, and possessive qualified calls (`result of <alias>'s <fn> [with (...)]`, `Run <alias>'s <proc> [with ...]`) only when `--modules` is active.
+- `src/modules.rs` validates `Flow.pkg`, `Flow.lock` (`FlowLock 1`), and `flow-vendor/<pkg>/main.flow` byte-for-byte, rejects circular imports (`F2005`), forbids top-level imperative statements in imported libraries (`F2004`), enforces private vs. exported visibility (`F2003`), and lowers linked modules into collision-free FlowB 0.1 symbols so `flow check`, `flow run`, `flow build`/`flowvm`, `flow format`, and `--collections --modules` all work end-to-end.
+- `src/diagnostic.rs` extends `Pos` with a source-file index and `SourceTable` so both compile-time and runtime diagnostics report exact imported library `file:line:col` locations and excerpts.
+- Added `tests/modules.rs` (9 integration tests covering valid transitive imports, `--collections --modules`, bytecode parity on `flowvm`, private/unknown symbol rejection, circular imports, missing/tampered `Flow.lock` and `flow-vendor`, library top-level action rejection, multi-file compile/runtime diagnostics, `flow format --modules`, and default grammar preservation).

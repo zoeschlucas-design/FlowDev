@@ -28,6 +28,7 @@ pub enum Kind {
     Lit(Value),
     Read(String),
     Call(String, Vec<Expr>),
+    QualifiedCall(String, String, Vec<Expr>),
     Apply(Op, Vec<Expr>),
 }
 impl Expr {
@@ -44,10 +45,20 @@ pub enum Stmt {
     If(Vec<(Option<Expr>, Block)>),
     Loop(bool, Expr, Block),
     Run(String, Vec<Expr>),
+    QualifiedRun(String, String, Vec<Expr>),
     Return(Option<Expr>),
     Break,
     Continue,
     Halt,
+}
+pub struct Import {
+    pub p: Pos,
+    pub package: String,
+    pub alias: String,
+}
+pub struct Export {
+    pub p: Pos,
+    pub name: String,
 }
 pub struct Def {
     pub p: Pos,
@@ -59,4 +70,6 @@ pub struct Program {
     pub body: Block,
     pub defs: HashMap<String, Def>,
     pub order: Vec<String>,
+    pub imports: Vec<Import>,
+    pub exports: Vec<Export>,
 }

@@ -7,6 +7,9 @@ pub struct Token {
     pub text: Option<String>,
 }
 pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
+    lex_in(src, 0, false)
+}
+pub fn lex_in(src: &str, file: u32, modules: bool) -> Res<Vec<Vec<Token>>> {
     let mut lines = vec![];
     let mut remaining = 250_000usize;
     for (i, line) in src.lines().enumerate() {
@@ -15,7 +18,11 @@ pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
         let mut tokens = vec![];
         let mut adjacent = false;
         while let Some((start, c)) = chars.next() {
-            let p = Pos { line: i + 1, col };
+            let p = Pos {
+                file,
+                line: i + 1,
+                col,
+            };
             col += 1;
             if c == '#' {
                 break;
@@ -24,7 +31,7 @@ pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
                 adjacent = false;
                 continue;
             }
-            if adjacent && !"(),.".contains(c) {
+            if adjacent && !"(),.".contains(c) && !(modules && c == '\'') {
                 return Err(p.err(1001, "Separate words and literals with spaces"));
             }
             adjacent = !"(),.".contains(c);
@@ -62,6 +69,15 @@ pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
                         return Err(p.err(3008, "Text exceeds 1 MiB"));
                     }
                     text = Some(s);
+                }
+                '\'' if modules => {
+                    if !matches!(chars.next(), Some((_, 's' | 'S'))) {
+                        return Err(p.err(1001, "Expected possessive 's"));
+                    }
+                    col += 1;
+                    if chars.peek().is_some_and(|(_, x)| x.is_ascii_alphanumeric()) {
+                        return Err(p.err(1001, "Expected possessive 's"));
+                    }
                 }
                 'a'..='z' | 'A'..='Z' => {
                     while chars.next_if(|(_, x)| x.is_ascii_alphanumeric()).is_some() {
@@ -102,7 +118,11 @@ pub fn lex(src: &str) -> Res<Vec<Vec<Token>>> {
             tokens.pop();
         }
         tokens.push(Token {
-            p: Pos { line: i + 1, col },
+            p: Pos {
+                file,
+                line: i + 1,
+                col,
+            },
             raw: String::new(),
             key: String::new(),
             text: None,

@@ -4,6 +4,7 @@ mod check;
 mod compose;
 mod editor;
 mod lexer;
+mod modules;
 mod native;
 mod parallel;
 mod parser;
@@ -55,6 +56,7 @@ Usage:
 Options:
   --budget N       Set the step budget (default 1000000)
   --collections    Enable the opt-in collections profile (typed lists)
+  --modules        Enable the opt-in local modules profile (Use/Export)
 
 Successful commands exit with zero. Errors go to stderr and program output to stdout.
 ";
@@ -78,6 +80,12 @@ Options:
 pub fn cli(runtime_only: bool) -> Result<(), String> {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
     let collections = if let Some(i) = args.iter().position(|s| s == "--collections") {
+        args.remove(i);
+        true
+    } else {
+        false
+    };
+    let use_modules = if let Some(i) = args.iter().position(|s| s == "--modules") {
         args.remove(i);
         true
     } else {
@@ -110,6 +118,11 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
                 .lines()
                 .skip(1)
             {
+                println!("{row}")
+            }
+        }
+        if use_modules {
+            for row in include_str!("../vocabulary/modules.tsv").lines().skip(1) {
                 println!("{row}")
             }
         }
@@ -275,8 +288,12 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     if format {
         let bom = source.starts_with('\u{feff}');
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-        let formatted = parser::format::document(source, collections, "    ")
-            .map_err(|e| e.render(path, source))?;
+        let formatted = if use_modules {
+            parser::format::document_modules(path, source, collections, "    ")?
+        } else {
+            parser::format::document(source, collections, "    ")
+                .map_err(|e| e.render(path, source))?
+        };
         if bom {
             print!("\u{feff}")
         }
@@ -284,32 +301,37 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
         return Ok(());
     }
     let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let typed = (if collections {
-        compile_profile(source, true)
+    let (typed, sources) = if use_modules {
+        modules::compile_source(path, source, collections)?
     } else {
-        compile(source)
-    })
-    .map_err(|e| e.render(path, source))?;
+        let typed = (if collections {
+            compile_profile(source, true)
+        } else {
+            compile(source)
+        })
+        .map_err(|e| e.render(path, source))?;
+        (typed, SourceTable::new(path, source))
+    };
     if let Some(workers) = jobs {
         return parallel::run(typed, workers, budget, path, source);
     }
     if debug {
         return runtime::execute(typed, io::stdin().lock(), io::stdout().lock(), budget, true)
-            .map_err(|e| e.render(path, source));
+            .map_err(|e| e.render_in(&sources));
     }
     if wasm {
         let dest = output.ok_or("Usage: flow wasm FILE -o OUT.wasm")?;
         if !dest.ends_with(".wasm") {
             return Err("Expected a .wasm destination".into());
         }
-        let data = wasm::compile(typed, budget).map_err(|e| e.render(path, source))?;
+        let data = wasm::compile(typed, budget).map_err(|e| e.render_in(&sources))?;
         return std::fs::File::create_new(dest)
             .and_then(|mut file| file.write_all(&data))
             .map_err(|e| format!("{dest}: {e}"));
     }
     if let Some((target, dest)) = native {
         let data =
-            native::compile(typed, target, budget, optimize).map_err(|e| e.render(path, source))?;
+            native::compile(typed, target, budget, optimize).map_err(|e| e.render_in(&sources))?;
         let mut output = std::fs::File::create_new(dest).map_err(|e| format!("{dest}: {e}"))?;
         output.write_all(&data).map_err(|e| e.to_string())?;
         #[cfg(unix)]
@@ -339,7 +361,7 @@ pub fn cli(runtime_only: bool) -> Result<(), String> {
     } else {
         runtime::run(typed, io::stdin().lock(), io::stdout().lock(), budget)
     })
-    .map_err(|error| error.render(path, source))
+    .map_err(|error| error.render_in(&sources))
 }
 #[cfg(test)]
 mod tests;

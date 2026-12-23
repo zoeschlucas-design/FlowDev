@@ -4,6 +4,7 @@ type Ready = HashSet<String>;
 type Signatures = HashMap<String, (Vec<Ty>, Option<Ty>)>;
 struct Scope<'a> {
     sigs: &'a Signatures,
+    display: &'a HashMap<String, String>,
     vars: HashMap<String, Ty>,
     result: Option<Option<Ty>>,
 }
@@ -31,15 +32,16 @@ impl Scope<'_> {
         ready: &Ready,
         result: bool,
     ) -> Res<Option<Ty>> {
+        let label = self.display.get(name).map_or(name, String::as_str);
         let (params, ty) = self
             .sigs
             .get(name)
-            .ok_or_else(|| p.err(2003, format!("Unknown definition '{name}'")))?;
+            .ok_or_else(|| p.err(2003, format!("Unknown definition '{label}'")))?;
         if ty.is_some() != result || args.len() != params.len() {
             return Err(p.err(
                 2003,
                 format!(
-                    "Use {} '{name}' with {} arguments",
+                    "Use {} '{label}' with {} arguments",
                     if ty.is_some() { "result of" } else { "Run" },
                     params.len()
                 ),
@@ -78,6 +80,9 @@ impl Scope<'_> {
                 self.vars[n]
             }
             Kind::Call(n, args) => self.call(p, n, args, ready, true)?.unwrap(),
+            Kind::QualifiedCall(alias, n, _) => {
+                return Err(p.err(2003, format!("Unresolved module call '{alias}'s {n}'")));
+            }
             Kind::Apply(op, args) => {
                 use Op::*;
                 let a = self.expr(&mut args[0], ready)?;
@@ -131,6 +136,9 @@ _=>Ty::Whole
                 }
                 Stmt::Run(n, args) => {
                     self.call(*p, n, args, ready, false)?;
+                }
+                Stmt::QualifiedRun(alias, n, _) => {
+                    return Err(p.err(2003, format!("Unresolved module call '{alias}'s {n}'")));
                 }
                 Stmt::Set(n, t, e) => {
                     let actual = self.expr(e, ready)?;
@@ -194,7 +202,10 @@ _=>Ty::Whole
         Ok(falls)
     }
 }
-pub fn analyze(mut program: Program) -> Res<Typed> {
+pub fn analyze(program: Program) -> Res<Typed> {
+    analyze_with_names(program, &HashMap::new())
+}
+pub fn analyze_with_names(mut program: Program, display: &HashMap<String, String>) -> Res<Typed> {
     let sigs = program
         .defs
         .iter()
@@ -209,18 +220,22 @@ pub fn analyze(mut program: Program) -> Res<Typed> {
         let d = program.defs.get_mut(n).unwrap();
         let mut scope = Scope {
             sigs: &sigs,
+            display,
             vars: d.params.iter().cloned().collect(),
             result: Some(d.result),
         };
         let mut ready = scope.vars.keys().cloned().collect();
         if scope.block(&mut d.body, &mut ready, false)? && d.result.is_some() {
-            return Err(d
-                .p
-                .err(2004, format!("'{n}' can finish without returning a value")));
+            let label = display.get(n).map_or(n.as_str(), String::as_str);
+            return Err(d.p.err(
+                2004,
+                format!("'{label}' can finish without returning a value"),
+            ));
         }
     }
     Scope {
         sigs: &sigs,
+        display,
         vars: HashMap::new(),
         result: None,
     }
