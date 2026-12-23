@@ -1,0 +1,718 @@
+# Flow Native Windows x86-64 Code Generator & PE32+ Linker written in Flow
+# Lowers a checked canonical preorder IR stream directly into a standalone,
+# deterministic Windows 10/11 x86-64 PE32+ console executable (.exe)
+# importing only kernel32.dll (GetStdHandle, WriteFile, ExitProcess).
+
+Define hex u8 with n as whole number returning text
+    Set d to list of text ("0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f")
+    Set hi to 0
+    Set rem to n
+    While rem is at least 16
+        Increase hi by 1
+        Decrease rem by 16
+    End while
+    Return item (hi plus 1) of d followed by item (rem plus 1) of d
+End definition
+
+Define nw div256 with n as whole number returning whole number
+    If n is below 256
+        Return 0
+    End if
+    Set quot to 0
+    Set rem to n
+    Set bit to 1
+    Set step to 256
+    While step is at most rem and step is at most 4611686018427387903
+        If step multiplied by 2 is greater than rem
+            Break
+        End if
+        Set step to step multiplied by 2
+        Set bit to bit multiplied by 2
+    End while
+    While bit is greater than 0
+        If rem is at least step
+            Decrease rem by step
+            Increase quot by bit
+        End if
+        If bit is 1
+            Set bit to 0
+        Otherwise
+            Set h to 1
+            While h multiplied by 2 is below bit
+                Set h to h multiplied by 2
+            End while
+            Set bit to h
+            Set step to bit multiplied by 256
+        End if
+    End while
+    Return quot
+End definition
+
+Define nw hex i32 with n as whole number returning text
+    Set v to n
+    If v is below 0
+        Increase v by 4294967296
+    End if
+    Set out to ""
+    Repeat 4 times
+        Set q to result of nw div256 with (v)
+        Set out to out followed by result of hex u8 with (v minus q multiplied by 256)
+        Set v to q
+    End repeat
+    Return out
+End definition
+
+Define nw hex i64 with n as whole number returning text
+    Set out to ""
+    Set neg to n is below 0
+    Set v to n
+    If neg
+        Set v to (0 minus n) minus 1
+    End if
+    Repeat 8 times
+        Set q to result of nw div256 with (v)
+        Set b to v minus q multiplied by 256
+        If neg
+            Set b to 255 minus b
+        End if
+        Set out to out followed by result of hex u8 with (b)
+        Set v to q
+    End repeat
+    Return out
+End definition
+
+Define nw align up with v as whole number and align as whole number returning whole number
+    Set cur to align
+    While cur is below v
+        Increase cur by align
+    End while
+    Return cur
+End definition
+
+Define nw zeros hex with n as whole number returning text
+    Set out to ""
+    Repeat n times
+        Set out to out followed by "00"
+    End repeat
+    Return out
+End definition
+
+Define parse int str with s as text returning whole number
+    Set len to length of s
+    If len is 0
+        Return 0
+    End if
+    Set idx to 1
+    Set neg to byte 1 of s is 45
+    If neg
+        Set idx to 2
+    End if
+    Set acc to 0
+    While idx is at most len
+        Set d to (byte idx of s) minus 48
+        If neg
+            Set acc to acc multiplied by 10 minus d
+        Otherwise
+            Set acc to acc multiplied by 10 plus d
+        End if
+        Increase idx by 1
+    End while
+    Return acc
+End definition
+
+Define nw find patch with items as list of whole number and target as whole number returning whole number
+    Set i to 1
+    Set n to length of items
+    While i is at most n
+        If item i of items is target
+            Return i
+        End if
+        Increase i by 2
+    End while
+    Return 0
+End definition
+
+Define nw bool expr with ir as list of text and pos as whole number and lnames as list of text and ltypes as list of whole number and fnames as list of text and frtypes as list of whole number returning boolean
+    Set tag to item pos of ir
+    If tag is "E_TRU" or tag is "E_FLS"
+        Return true
+    Otherwise if tag is "E_RD"
+        Set idx to result of find str with (lnames, item (pos plus 3) of ir)
+        Return idx is greater than 0 and item idx of ltypes is 4
+    Otherwise if tag is "E_CALL"
+        Set idx to result of find str with (fnames, item (pos plus 3) of ir)
+        Return idx is greater than 0 and item idx of frtypes is 4
+    Otherwise if tag is "E_OP"
+        Set opc to result of parse int str with (item (pos plus 3) of ir)
+        Return opc is at least 16 and opc is at most 24
+    End if
+    Return false
+End definition
+
+Define nw drop str with items as list of text and cnt as whole number returning list of text
+    Set out to list of text ()
+    Set n to length of items minus cnt
+    Set i to 1
+    While i is at most n
+        Append item i of items to out
+        Increase i by 1
+    End while
+    Return out
+End definition
+
+Define nw emit pe image with code len as whole number and chunks as list of text and patches as list of whole number and rodata len as whole number and rodata chunks as list of text
+    Set code raw to result of nw align up with (code len, 512)
+    Set rdata rva to 4096 plus result of nw align up with (code len, 4096)
+    Set rdata tot to 176 plus rodata len
+    Set rdata raw to result of nw align up with (rdata tot, 512)
+    Set img sz to rdata rva plus result of nw align up with (rdata tot, 4096)
+    Set z8 to "0000000000000000"
+    Set z24 to z8 followed by z8 followed by z8
+
+    Say "FLOW_PE_HEX_BEGIN"
+    Say "4d5a90000300000004000000ffff0000b80000000000000040000000000000000000000000000000000000000000000000000000000000000000000080000000"
+    Say "0e1fba0e00b409cd21b8014ccd21546869732070726f6772616d2063616e6e6f742062652072756e20696e20444f53206d6f64652e0d0d0a2400000000000000"
+    Say "5045000064860200000000000000000000000000f00022000b020100" followed by result of nw hex i32 with (code raw) followed by result of nw hex i32 with (rdata raw) followed by "0000000000100000001000000000004001000000001000000002000006000000000000000600000000000000" followed by result of nw hex i32 with (img sz) followed by "00020000000000000300608100001000000000000010000000000000000010000000000000100000000000000000000010000000"
+    Say z8 followed by result of nw hex i32 with (rdata rva) followed by "28000000" followed by z24 followed by result of nw hex i32 with (rdata rva plus 164) followed by "0c000000" followed by z24 followed by z24 followed by result of nw hex i32 with (rdata rva plus 72) followed by "20000000" followed by z24
+    Say "2e74657874000000" followed by result of nw hex i32 with (code len) followed by "00100000" followed by result of nw hex i32 with (code raw) followed by "0002000000000000000000000000000020000060"
+    Say "2e72646174610000" followed by result of nw hex i32 with (rdata tot) followed by result of nw hex i32 with (rdata rva) followed by result of nw hex i32 with (rdata raw) followed by result of nw hex i32 with (512 plus code raw) followed by "00000000000000000000000040000040" followed by z24 followed by z8 followed by z8
+
+    Set out to ""
+    Set i to 1
+    While i is at most length of chunks
+        Set p to result of nw find patch with (patches, i)
+        If p is greater than 0
+            Set out to out followed by result of nw hex i32 with (item (p plus 1) of patches)
+        Otherwise
+            Set out to out followed by item i of chunks
+        End if
+        If length of out is at least 128
+            Say out
+            Set out to ""
+        End if
+        Increase i by 1
+    End while
+    Say out followed by result of nw zeros hex with (code raw minus code len)
+
+    Set ilt to result of nw hex i32 with (rdata rva plus 120) followed by "00000000" followed by result of nw hex i32 with (rdata rva plus 136) followed by "00000000" followed by result of nw hex i32 with (rdata rva plus 148) followed by "00000000" followed by z8
+    Say result of nw hex i32 with (rdata rva plus 40) followed by z8 followed by result of nw hex i32 with (rdata rva plus 104) followed by result of nw hex i32 with (rdata rva plus 72) followed by z8 followed by z8 followed by "00000000" followed by ilt followed by ilt followed by "6b65726e656c33322e646c6c00000000000047657453746448616e646c6500000000577269746546696c650000004578697450726f63657373000000001000000c00000000000000"
+
+    Set out to ""
+    Set i to 1
+    While i is at most length of rodata chunks
+        Set out to out followed by item i of rodata chunks
+        If length of out is at least 128
+            Say out
+            Set out to ""
+        End if
+        Increase i by 1
+    End while
+    Say out followed by result of nw zeros hex with (rdata raw minus rdata tot)
+    Say "FLOW_PE_HEX_END"
+End definition
+
+Define emit native win64 with ir as list of text
+    If length of ir is below 3
+        Say "FLOW_ERR:4001:1:1:Empty IR stream"
+        Return
+    End if
+    If item 1 of ir is not "OK"
+        Say "FLOW_ERR:" followed by item 2 of ir followed by ":" followed by item 3 of ir followed by ":" followed by item 4 of ir followed by ":" followed by item 5 of ir
+        Return
+    End if
+
+    Set rem defs to result of parse int str with (item 3 of ir)
+    Set fn names to list of text ()
+    Set fn rtypes to list of whole number ()
+    Set fn addrs to list of whole number ()
+    Set cur to 4
+    Repeat rem defs times
+        Append item (cur plus 3) of ir to fn names
+        Append result of parse int str with (item (cur plus 4) of ir) to fn rtypes
+        Increase cur by 6 plus result of parse int str with (item (cur plus 5) of ir) multiplied by 2
+        Set cur to result of jump block with (ir, cur)
+    End repeat
+
+    Set chunks to list of text ("4883ec28b9f5ffffffff15", "00000000", "4989c74883c428e9", "00000000", "4883e4f04883ec2031c9ff15", "00000000", "554889e54883e4f04883ec304c89f94189d04889f24c8d4c242848c744242000000000ff15", "00000000", "4889ec5dc36a0a4889e6ba01000000e8c3ffffff4883c408c3554889e54883ec204989e84531c94885c0790941b90100000048f7d8b90a00000031d248f7f180c23049ffc84188104885c075ed4585c9740749ffc841c6002d4c89c64889ea4c29c2e870ffffff4889ec5dc34883ec104885c07411c70424747275654889e6ba04000000eb14c7042466616c73c6442404654889e6ba05000000e838ffffff4883c410c3")
+    Set code len to 248
+    Set patches to list of whole number ()
+    Set rodata chunks to list of text ()
+    Set rodata len to 0
+    Set ro patches to list of whole number ()
+    Set fn patches to list of whole number ()
+    Set fn patch names to list of text ()
+    Set cur to 4
+    Set phase to 0
+    Set seq to 0
+    Set br done to list of whole number ()
+    Set brk items to list of whole number ()
+    Set cyc stk to list of text ()
+    Set local names to list of text ()
+    Set local types to list of whole number ()
+    Set t stk to list of text ("NEXT_UNIT")
+    Set n1 to 0
+    Set n2 to 0
+    Set n3 to 0
+    Set n4 to 0
+    Set s1 to ""
+
+    While length of t stk is greater than 0
+        Set kind to item (length of t stk) of t stk
+        Set t stk to result of nw drop str with (t stk, 1)
+
+        If kind is "NEXT_UNIT"
+            If rem defs is greater than 0
+                Decrease rem defs by 1
+                Set n1 to result of parse int str with (item (cur plus 5) of ir)
+                Increase cur by 6
+                Append code len to fn addrs
+                Set local names to list of text ()
+                Set local types to list of whole number ()
+                Append "554889e54881ec" to chunks
+                Append "00000000" to chunks
+                Set n2 to length of chunks
+                Increase code len by 11
+                Set n3 to 0
+                While n3 is below n1
+                    Append item cur of ir to local names
+                    Append result of parse int str with (item (cur plus 1) of ir) to local types
+                    Increase cur by 2
+                    Append "488b85" followed by result of nw hex i32 with (16 plus (n1 minus 1 minus n3) multiplied by 8) followed by "488985" followed by result of nw hex i32 with (0 minus (n3 plus 1) multiplied by 8) to chunks
+                    Increase code len by 14
+                    Increase n3 by 1
+                End while
+                Append "NEXT_UNIT" to t stk
+                Append ("" followed by n2) to t stk
+                Append "DEF_END" to t stk
+                Append "BLK" to t stk
+            Otherwise if phase is 0
+                Set phase to 1
+                Append 4 to patches
+                Append (code len minus 27) to patches
+                Set local names to list of text ()
+                Set local types to list of whole number ()
+                Append "554889e54881ec" to chunks
+                Append "00000000" to chunks
+                Increase code len by 11
+                Append ("" followed by length of chunks) to t stk
+                Append "MAIN_END" to t stk
+                Append "BLK" to t stk
+            End if
+        Otherwise if kind is "DEF_END" or kind is "MAIN_END"
+            Set n3 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            Set n1 to (length of local names) multiplied by 8
+            Set n2 to 0
+            While n2 is below n1
+                Increase n2 by 16
+            End while
+            Append n3 to patches
+            Append n2 to patches
+            If kind is "DEF_END"
+                Append "31c04889ec5dc3" to chunks
+                Increase code len by 7
+            Otherwise
+                Append "e9" followed by result of nw hex i32 with (27 minus (code len plus 5)) to chunks
+                Increase code len by 5
+            End if
+        Otherwise if kind is "BLK"
+            Set n1 to result of parse int str with (item (cur plus 1) of ir)
+            Increase cur by 2
+            If n1 is greater than 0
+                Append ("" followed by n1) to t stk
+                Append "BLK_NEXT" to t stk
+            End if
+        Otherwise if kind is "BLK_NEXT"
+            Set n1 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            If n1 is greater than 1
+                Append ("" followed by (n1 minus 1)) to t stk
+                Append "BLK_NEXT" to t stk
+            End if
+            Append "STMT" to t stk
+        Otherwise if kind is "STMT"
+            Set s1 to item cur of ir
+            If s1 is "S_SAY"
+                Increase cur by 3
+                Append "89" to t stk
+                Append "CALL_REL" to t stk
+                Append "SAY_PART" to t stk
+            Otherwise if s1 is "S_SET"
+                Set s1 to item (cur plus 3) of ir
+                Set n1 to result of parse int str with (item (cur plus 4) of ir)
+                Increase cur by 5
+                If n1 is 0
+                    If result of nw bool expr with (ir, cur, local names, local types, fn names, fn rtypes)
+                        Set n1 to 4
+                    Otherwise
+                        Set n1 to 1
+                    End if
+                End if
+                Set n2 to result of find str with (local names, s1)
+                If n2 is 0
+                    Append s1 to local names
+                    Append n1 to local types
+                    Set n2 to length of local names
+                End if
+                Append ("" followed by n2) to t stk
+                Append "SET_POST" to t stk
+                Append "EXPR" to t stk
+            Otherwise if s1 is "S_IF"
+                Set n1 to result of parse int str with (item (cur plus 3) of ir)
+                Increase cur by 4
+                Increase seq by 1
+                Append ("" followed by seq) to t stk
+                Append ("" followed by n1) to t stk
+                Append "IF_NEXT" to t stk
+            Otherwise if s1 is "S_REP"
+                Increase cur by 3
+                Increase seq by 1
+                Append "$rep" to local names
+                Append 1 to local types
+                Append ("" followed by seq) to t stk
+                Append ("" followed by length of local names) to t stk
+                Append "REP_CNT_AFTER" to t stk
+                Append "EXPR" to t stk
+            Otherwise if s1 is "S_WHL"
+                Increase cur by 3
+                Increase seq by 1
+                Append ("" followed by seq) to cyc stk
+                Append ("" followed by code len) to cyc stk
+                Append ("" followed by seq) to t stk
+                Append ("" followed by code len) to t stk
+                Append "WHL_COND_AFTER" to t stk
+                Append "EXPR" to t stk
+            Otherwise if s1 is "S_RUN"
+                Set s1 to item (cur plus 3) of ir
+                Set n1 to result of parse int str with (item (cur plus 4) of ir)
+                Increase cur by 5
+                Append s1 to t stk
+                Append ("" followed by n1) to t stk
+                Append "CALL_DONE" to t stk
+                If n1 is greater than 0
+                    Append ("" followed by n1) to t stk
+                    Append "CALL_ARG" to t stk
+                End if
+            Otherwise if s1 is "S_RETV"
+                Increase cur by 3
+                Append "RETV_POST" to t stk
+                Append "EXPR" to t stk
+            Otherwise if s1 is "S_RET"
+                Increase cur by 3
+                Append "31c04889ec5dc3" to chunks
+                Increase code len by 7
+            Otherwise if s1 is "S_BRK"
+                Increase cur by 3
+                Append "e9" to chunks
+                Append "00000000" to chunks
+                Increase code len by 5
+                Append result of parse int str with (item (length of cyc stk minus 1) of cyc stk) to brk items
+                Append length of chunks to brk items
+                Append code len to brk items
+            Otherwise if s1 is "S_CNT"
+                Increase cur by 3
+                Set n1 to result of parse int str with (item (length of cyc stk) of cyc stk)
+                Append "e9" followed by result of nw hex i32 with (n1 minus (code len plus 5)) to chunks
+                Increase code len by 5
+            Otherwise if s1 is "S_HLT"
+                Increase cur by 3
+                Append "e9" followed by result of nw hex i32 with (27 minus (code len plus 5)) to chunks
+                Increase code len by 5
+            Otherwise
+                Say "FLOW_ERR:4002:1:1:Unsupported statement for native win64: " followed by s1
+                Return
+            End if
+        Otherwise if kind is "SET_POST"
+            Set n1 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            Append "488985" followed by result of nw hex i32 with (0 minus n1 multiplied by 8) to chunks
+            Increase code len by 7
+        Otherwise if kind is "RETV_POST"
+            Append "4889ec5dc3" to chunks
+            Increase code len by 5
+        Otherwise if kind is "CALL_REL"
+            Set n1 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            Append "e8" followed by result of nw hex i32 with (n1 minus (code len plus 5)) to chunks
+            Increase code len by 5
+        Otherwise if kind is "IF_NEXT"
+            Set n4 to length of t stk
+            Set n2 to result of parse int str with (item n4 of t stk)
+            Set n1 to result of parse int str with (item (n4 minus 1) of t stk)
+            Set t stk to result of nw drop str with (t stk, 2)
+            If n2 is 0
+                Set n3 to 1
+                While n3 is at most length of br done
+                    If item n3 of br done is n1
+                        Append item (n3 plus 1) of br done to patches
+                        Append (code len minus item (n3 plus 2) of br done) to patches
+                    End if
+                    Increase n3 by 3
+                End while
+            Otherwise
+                Set s1 to item (cur plus 1) of ir
+                Increase cur by 2
+                Set n3 to 0
+                If n2 is 1
+                    Set n3 to 1
+                End if
+                Append ("" followed by n1) to t stk
+                Append ("" followed by (n2 minus 1)) to t stk
+                Append "IF_NEXT" to t stk
+                If s1 is "1"
+                    Append ("" followed by n1) to t stk
+                    Append ("" followed by n3) to t stk
+                    Append "IF_COND_AFTER" to t stk
+                    Append "EXPR" to t stk
+                Otherwise
+                    Append "BLK" to t stk
+                End if
+            End if
+        Otherwise if kind is "IF_COND_AFTER" or kind is "WHL_COND_AFTER"
+            Set n4 to length of t stk
+            Set n2 to result of parse int str with (item n4 of t stk)
+            Set n1 to result of parse int str with (item (n4 minus 1) of t stk)
+            Set t stk to result of nw drop str with (t stk, 2)
+            Append "4885c00f84" to chunks
+            Append "00000000" to chunks
+            Increase code len by 9
+            Append ("" followed by n1) to t stk
+            Append ("" followed by n2) to t stk
+            Append ("" followed by length of chunks) to t stk
+            Append ("" followed by code len) to t stk
+            If kind is "IF_COND_AFTER"
+                Append "IF_BODY_AFTER" to t stk
+            Otherwise
+                Append "LOOP_BODY_AFTER" to t stk
+            End if
+            Append "BLK" to t stk
+        Otherwise if kind is "IF_BODY_AFTER" or kind is "LOOP_BODY_AFTER"
+            Set n4 to length of t stk
+            Set n3 to result of parse int str with (item (n4 minus 1) of t stk)
+            Set n2 to result of parse int str with (item (n4 minus 2) of t stk)
+            Set n1 to result of parse int str with (item (n4 minus 3) of t stk)
+            Set n4 to result of parse int str with (item n4 of t stk)
+            Set t stk to result of nw drop str with (t stk, 4)
+            If kind is "IF_BODY_AFTER"
+                If n2 is 0
+                    Append "e9" to chunks
+                    Append "00000000" to chunks
+                    Increase code len by 5
+                    Append n1 to br done
+                    Append length of chunks to br done
+                    Append code len to br done
+                End if
+                Append n3 to patches
+                Append (code len minus n4) to patches
+            Otherwise
+                Append "e9" followed by result of nw hex i32 with (n2 minus (code len plus 5)) to chunks
+                Increase code len by 5
+                Append n3 to patches
+                Append (code len minus n4) to patches
+                Set n2 to 1
+                While n2 is at most length of brk items
+                    If item n2 of brk items is n1
+                        Append item (n2 plus 1) of brk items to patches
+                        Append (code len minus item (n2 plus 2) of brk items) to patches
+                    End if
+                    Increase n2 by 3
+                End while
+                Set cyc stk to result of nw drop str with (cyc stk, 2)
+            End if
+        Otherwise if kind is "REP_CNT_AFTER"
+            Set n4 to length of t stk
+            Set n2 to 0 minus result of parse int str with (item n4 of t stk) multiplied by 8
+            Set n1 to result of parse int str with (item (n4 minus 1) of t stk)
+            Set t stk to result of nw drop str with (t stk, 2)
+            Append "488985" followed by result of nw hex i32 with (n2) to chunks
+            Increase code len by 7
+            Set n3 to code len
+            Append ("" followed by n1) to cyc stk
+            Append ("" followed by n3) to cyc stk
+            Append "488b85" followed by result of nw hex i32 with (n2) followed by "4885c00f8e" to chunks
+            Append "00000000" to chunks
+            Set n4 to length of chunks
+            Increase code len by 16
+            Append ("" followed by n1) to t stk
+            Append ("" followed by n3) to t stk
+            Append ("" followed by n4) to t stk
+            Append ("" followed by code len) to t stk
+            Append "LOOP_BODY_AFTER" to t stk
+            Append "48ffc8488985" followed by result of nw hex i32 with (n2) to chunks
+            Increase code len by 10
+            Append "BLK" to t stk
+        Otherwise if kind is "SAY_PART"
+            Set s1 to item cur of ir
+            If s1 is "E_OP" and item (cur plus 3) of ir is "25"
+                Increase cur by 4
+                Append "SAY_PART" to t stk
+                Append "SAY_PART" to t stk
+            Otherwise if s1 is "E_TXT"
+                Set n1 to result of parse int str with (item (cur plus 3) of ir)
+                Append item (cur plus 4) of ir to rodata chunks
+                Increase cur by 5
+                Append "488d35" to chunks
+                Append "00000000" to chunks
+                Increase code len by 7
+                Append length of chunks to ro patches
+                Append code len to ro patches
+                Append rodata len to ro patches
+                Increase rodata len by n1
+                Append "ba" followed by result of nw hex i32 with (n1) followed by "e8" followed by result of nw hex i32 with (43 minus (code len plus 10)) to chunks
+                Increase code len by 10
+            Otherwise
+                If result of nw bool expr with (ir, cur, local names, local types, fn names, fn rtypes)
+                    Append "192" to t stk
+                Otherwise
+                    Append "109" to t stk
+                End if
+                Append "CALL_REL" to t stk
+                Append "EXPR" to t stk
+            End if
+        Otherwise if kind is "EXPR"
+            Set s1 to item cur of ir
+            If s1 is "E_TXT"
+                Set n1 to result of parse int str with (item (cur plus 3) of ir)
+                Append (item (cur plus 4) of ir followed by "00") to rodata chunks
+                Increase cur by 5
+                Append "488d05" to chunks
+                Append "00000000" to chunks
+                Increase code len by 7
+                Append length of chunks to ro patches
+                Append code len to ro patches
+                Append rodata len to ro patches
+                Increase rodata len by (n1 plus 1)
+            Otherwise if s1 is "E_WHL"
+                Append "48b8" followed by result of nw hex i64 with (result of parse int str with (item (cur plus 3) of ir)) to chunks
+                Increase cur by 4
+                Increase code len by 10
+            Otherwise if s1 is "E_TRU"
+                Increase cur by 3
+                Append "b801000000" to chunks
+                Increase code len by 5
+            Otherwise if s1 is "E_FLS"
+                Increase cur by 3
+                Append "31c0" to chunks
+                Increase code len by 2
+            Otherwise if s1 is "E_RD"
+                Set n1 to result of find str with (local names, item (cur plus 3) of ir)
+                Increase cur by 4
+                Append "488b85" followed by result of nw hex i32 with (0 minus n1 multiplied by 8) to chunks
+                Increase code len by 7
+            Otherwise if s1 is "E_CALL"
+                Set s1 to item (cur plus 3) of ir
+                Set n1 to result of parse int str with (item (cur plus 4) of ir)
+                Increase cur by 5
+                Append s1 to t stk
+                Append ("" followed by n1) to t stk
+                Append "CALL_DONE" to t stk
+                If n1 is greater than 0
+                    Append ("" followed by n1) to t stk
+                    Append "CALL_ARG" to t stk
+                End if
+            Otherwise if s1 is "E_OP"
+                Set n1 to result of parse int str with (item (cur plus 3) of ir)
+                Increase cur by 4
+                If n1 is 18
+                    Append "OP_NOT" to t stk
+                Otherwise if n1 is 17
+                    Append "OP_AND_MID" to t stk
+                Otherwise if n1 is 16
+                    Append "OP_OR_MID" to t stk
+                Otherwise
+                    Append ("" followed by n1) to t stk
+                    Append "OP_BIN_END" to t stk
+                    Append "OP_BIN_MID" to t stk
+                End if
+                Append "EXPR" to t stk
+            Otherwise
+                Say "FLOW_ERR:4002:1:1:Unsupported expression for native win64: " followed by s1
+                Return
+            End if
+        Otherwise if kind is "CALL_ARG"
+            Set n1 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            If n1 is greater than 1
+                Append ("" followed by (n1 minus 1)) to t stk
+                Append "CALL_ARG" to t stk
+            End if
+            Append "CALL_PUSH" to t stk
+            Append "EXPR" to t stk
+        Otherwise if kind is "CALL_PUSH" or kind is "OP_BIN_MID"
+            Append "50" to chunks
+            Increase code len by 1
+            If kind is "OP_BIN_MID"
+                Append "EXPR" to t stk
+            End if
+        Otherwise if kind is "CALL_DONE"
+            Set n4 to length of t stk
+            Set n1 to result of parse int str with (item n4 of t stk)
+            Set s1 to item (n4 minus 1) of t stk
+            Set t stk to result of nw drop str with (t stk, 2)
+            Append "e8" to chunks
+            Append "00000000" to chunks
+            Increase code len by 5
+            Append length of chunks to fn patches
+            Append code len to fn patches
+            Append s1 to fn patch names
+            If n1 is greater than 0
+                Append "4881c4" followed by result of nw hex i32 with (n1 multiplied by 8) to chunks
+                Increase code len by 7
+            End if
+        Otherwise if kind is "OP_NOT"
+            Append "4885c00f94c0480fb6c0" to chunks
+            Increase code len by 10
+        Otherwise if kind is "OP_AND_MID" or kind is "OP_OR_MID"
+            If kind is "OP_AND_MID"
+                Append "4885c00f84" to chunks
+            Otherwise
+                Append "4885c00f85" to chunks
+            End if
+            Append "00000000" to chunks
+            Increase code len by 9
+            Append ("" followed by length of chunks) to t stk
+            Append ("" followed by code len) to t stk
+            Append "OP_SC_END" to t stk
+            Append "EXPR" to t stk
+        Otherwise if kind is "OP_SC_END"
+            Set n4 to length of t stk
+            Set n2 to result of parse int str with (item n4 of t stk)
+            Set n1 to result of parse int str with (item (n4 minus 1) of t stk)
+            Set t stk to result of nw drop str with (t stk, 2)
+            Append n1 to patches
+            Append (code len minus n2) to patches
+        Otherwise if kind is "OP_BIN_END"
+            Set n1 to result of parse int str with (item (length of t stk) of t stk)
+            Set t stk to result of nw drop str with (t stk, 1)
+            Set tbl h to list of text ("4839c80f94c0480fb6c0", "4839c80f95c0480fb6c0", "4839c80f9fc0480fb6c0", "4839c80f9cc0480fb6c0", "4839c80f9dc0480fb6c0", "4839c80f9ec0480fb6c0", "", "4801c8", "4829c8", "480fafc1", "489948f7f9")
+            Set tbl l to list of whole number (10, 10, 10, 10, 10, 10, 0, 3, 3, 4, 5)
+            Append "4889c158" followed by item (n1 minus 18) of tbl h to chunks
+            Increase code len by (4 plus item (n1 minus 18) of tbl l)
+        End if
+    End while
+
+    Set n2 to 4096 plus result of nw align up with (code len, 4096)
+    Set n1 to 1
+    Set n4 to 1
+    While n4 is at most length of fn patch names
+        Set n3 to result of find str with (fn names, item n4 of fn patch names)
+        Append item n1 of fn patches to patches
+        Append ((item n3 of fn addrs) minus item (n1 plus 1) of fn patches) to patches
+        Increase n1 by 2
+        Increase n4 by 1
+    End while
+    Append 2 to patches
+    Append ((n2 plus 72) minus 4111) to patches
+    Append 8 to patches
+    Append ((n2 plus 80) minus 4180) to patches
+    Append 6 to patches
+    Append ((n2 plus 88) minus 4139) to patches
+    Set n1 to 1
+    While n1 is at most length of ro patches
+        Append item n1 of ro patches to patches
+        Append ((n2 plus 176 plus item (n1 plus 2) of ro patches) minus (4096 plus item (n1 plus 1) of ro patches)) to patches
+        Increase n1 by 3
+    End while
+
+    Run nw emit pe image with code len, chunks, patches, rodata len, rodata chunks
+End definition
