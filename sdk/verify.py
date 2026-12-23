@@ -36,11 +36,15 @@ def verify_archive(bundle):
         work = home / "project with spaces"
         work.mkdir()
 
-        def run(tool, *args):
+        def run(tool, *args, stdin=None):
             executable = sdk / "bin" / (tool + (".exe" if os.name == "nt" else ""))
             return subprocess.run([executable, *args], cwd=work, env=env, check=True,
-                                  capture_output=True, timeout=15).stdout
+                                  capture_output=True, input=stdin, timeout=15).stdout
 
+        run("flow", "build", sdk / "tools/select-version.flow", "-o", "select.flowb")
+        selection = run("flowvm", "select.flowb", stdin=b"true\n1\n0\n0\n2\n2\n0\n0\n1\n0\n0\n")
+        if selection.splitlines()[-1] != b"Selected 1.0.0":
+            raise RuntimeError("Flow version selection failed")
         (work / "Flow.pkg").write_bytes(b"greet ^1.0.0\n")
         package = work / "packages/greet/1.0.0"
         package.mkdir(parents=True)

@@ -135,3 +135,86 @@ fn malformed_portable_locks_never_create_output() {
     }
     fs::remove_dir_all(root).unwrap()
 }
+
+#[test]
+fn flow_version_tool_matches_single_package_solver() {
+    use std::{io::Write, process::Stdio};
+    let root = std::env::temp_dir().join(format!("flow-version-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    let tool = Path::new("tools/select-version.flow");
+    let image = root.join("selector.flowb");
+    assert!(Command::new(env!("CARGO_BIN_EXE_flow"))
+        .arg("build")
+        .arg(tool)
+        .arg("-o")
+        .arg(&image)
+        .status()
+        .unwrap()
+        .success());
+    let run = |input: &str, expected: &str| {
+        for (exe, path) in [
+            (env!("CARGO_BIN_EXE_flow"), tool),
+            (env!("CARGO_BIN_EXE_flowvm"), image.as_path()),
+        ] {
+            let mut child = Command::new(exe)
+                .arg(path)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(input.as_bytes())
+                .unwrap();
+            let out = child.wait_with_output().unwrap();
+            assert!(out.status.success() && out.stderr.is_empty(), "{:?}", out);
+            assert_eq!(
+                String::from_utf8(out.stdout).unwrap().lines().last(),
+                Some(expected)
+            );
+        }
+    };
+    for (i, (req, versions, selected)) in [
+        ("^1.2.0", "2.0.0 1.10.1 1.3.4 1.1.9", "1.10.1"),
+        ("1.2.0", "1.2.1 1.2.0 1.3.0", "1.2.0"),
+        ("^0.2.3", "0.3.0 0.2.4 0.2.1", "0.2.4"),
+        ("^0.0.3", "0.0.4 0.0.2", ""),
+        ("^0.0.0", "0.0.1 0.0.0", "0.0.0"),
+        ("^1.0.0", "1.4294967295.0", "1.4294967295.0"),
+        ("3.1.2", "", ""),
+    ]
+    .iter()
+    .copied()
+    .enumerate()
+    {
+        let dir = root.join(i.to_string());
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("Flow.pkg"), format!("demo {req}\n")).unwrap();
+        let mut input = format!(
+            "{}\n{}\n{}\n",
+            req.starts_with('^'),
+            req.trim_start_matches('^').replace('.', "\n"),
+            versions.split_whitespace().count()
+        );
+        for v in versions.split_whitespace() {
+            pkg(&dir, "demo", v, "");
+            input.push_str(&v.replace('.', "\n"));
+            input.push('\n');
+        }
+        command(&dir, &["lock"], !selected.is_empty());
+        if selected.is_empty() {
+            run(&input, "No compatible version");
+        } else {
+            let lock = fs::read_to_string(dir.join("Flow.lock")).unwrap();
+            assert_eq!(lock.lines().nth(1).unwrap(), format!("demo {selected}"));
+            run(&input, &format!("Selected {selected}"));
+        }
+    }
+    run("true\n-1\n", "Invalid version component");
+    run("false\n4294967296\n", "Invalid version component");
+    run("true\n0\n0\n0\n257\n", "Invalid candidate count");
+    fs::remove_dir_all(root).unwrap();
+}

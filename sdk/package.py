@@ -30,6 +30,8 @@ for name in ["flow", "flowvm", "flowpkg"]:
 for name in ["README.md", "FLOW_SPEC.md", "PROJECT_STATE.md", "sdk/INSTALL.md", "docs/FLOWB.md", "docs/COLLECTIONS.md", "docs/PACKAGES.md", "docs/NATIVE.md", "docs/WASM.md", "sdk/wasm-runner.html", "FLOW_VISION.md", "FLOW_CAPABILITIES.md"]:
     shutil.copy2(root / name, stage)
 shutil.copytree(root / "examples", stage / "examples")
+(stage / "tools").mkdir()
+shutil.copy2(root / "tools/select-version.flow", stage / "tools")
 editor = root / "editors/vscode"
 (stage / "editor").mkdir()
 vsix = editor / "flow-language-0.1.0.vsix"

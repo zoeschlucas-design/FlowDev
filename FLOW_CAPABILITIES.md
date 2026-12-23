@@ -4,7 +4,7 @@ This is a living inventory of [Flow's vision](FLOW_VISION.md). See [PROJECT_STAT
 
 ## Measuring progress
 
-**Broad roadmap** · 27 of 50 checkpoints · 54% · █████████████▌░░░░░░░░░░░
+**Broad roadmap** · 28 of 50 checkpoints · 56% · ██████████████░░░░░░░░░░░
 
 Each area has five equally weighted outcomes. Count one point only when the stated outcome has passing evidence. This is coverage of selected outcomes, not an estimate of engineering time, release readiness or a promise of a date. The five outcomes per area make changes auditable. Record changed criteria in project history. Long-term targets remain separate from release criteria.
 
@@ -19,7 +19,7 @@ Each area has five equally weighted outcomes. Count one point only when the stat
 | Native generation | Machine lowering, register allocation, linking, standalone application, optimization equivalence on the tested x64 subset | Scope expansion tracked separately below | 5/5 |
 | Additional targets | Second native ABI and cross-compilation (Linux and Windows x64), WebAssembly | Embedded target, freestanding target | 3/5 |
 | Advanced execution | — | Generic abstractions, async scheduling, parallel execution, foreign interfaces, explicit low-level memory profile | 0/5 |
-| Self-hosting | — | Flow-written tool, Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 0/5 |
+| Self-hosting | Flow-written package version selector | Flow frontend, Flow checker, self-built compiler, reproducible bootstrap and parity | 1/5 |
 
 ## Status conventions
 
@@ -59,7 +59,7 @@ P0 protects current behavior. P1 unlocks multiple other capabilities. P2 builds 
 | Offline packages and dependency resolution | Tested | P1 | Linux FlowPkg local packages, portable restore and verification, exact snapshots, transitive resolution, locked replay and byte-identical rebuild. No imports or remote registry. |
 | Foreign functions and data exchange | Planned | P2 | ABI, ownership, encoding, schemas and explicit host permissions. |
 | Native compilation | In development | P2 | Windows PE and Linux ELF writers, checked x64 subset including Whole and Boolean calls, procedures and recursion tested on Linux. Linux and Windows baseline standalone tests passed. See docs/NATIVE.md for exclusions. |
-| Self-hosted tools, compiler and runtime | Planned | P2 | Collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |
+| Self-hosted tools, compiler and runtime | In development | P2 | Single-dependency selection tested in Flow. Remaining prerequisites include collections, modules, file access, binary data, compiler corpus and repeatable bootstrap. |
 
 ## Paradigms and systems
 

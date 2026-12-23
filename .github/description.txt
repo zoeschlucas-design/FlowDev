@@ -1,1 +1,1 @@
-Flow v0.1-dev | WebAssembly preview, native x64 scalar calls, FlowVM, offline SDK and VS Code debugger.
+Flow v0.1-dev | Flow-written version selector, WebAssembly preview, native x64, FlowVM and offline SDK.

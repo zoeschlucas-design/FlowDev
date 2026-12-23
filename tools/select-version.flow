@@ -1,0 +1,65 @@
+# Find the highest matching FlowPkg version in an unsorted candidate stream.
+Define component returning whole number
+    Ask "Version component (0 through 4294967295)" and save the answer as part as whole number
+    If part is below 0 or part is greater than 4294967295
+        Say "Invalid version component"
+        Halt
+    End if
+    Return part
+End definition
+
+Define newer with major as whole number and minor as whole number and patch as whole number and base major as whole number and base minor as whole number and base patch as whole number returning boolean
+    If major is not base major
+        Return major is greater than base major
+    End if
+    If minor is not base minor
+        Return minor is greater than base minor
+    End if
+    Return patch is greater than base patch
+End definition
+
+Ask "Allow caret-compatible versions? (true or false)" and save the answer as caret as boolean
+Say "Required major, minor and patch"
+Set required major to result of component
+Set required minor to result of component
+Set required patch to result of component
+Ask "Candidate count (0 through 256)" and save the answer as candidates as whole number
+If candidates is below 0 or candidates is greater than 256
+    Say "Invalid candidate count"
+    Halt
+End if
+Set found to false
+Set best major to required major
+Set best minor to required minor
+Set best patch to required patch
+Repeat candidates times
+    Say "Candidate major, minor and patch"
+    Set major to result of component
+    Set minor to result of component
+    Set patch to result of component
+    If major is not required major
+        Continue
+    End if
+    If not caret or required major is zero
+        If minor is not required minor
+            Continue
+        End if
+        If not caret or required minor is zero
+            If patch is not required patch
+                Continue
+            End if
+        End if
+    End if
+    If result of newer with (best major, best minor, best patch, major, minor, patch)
+        Continue
+    End if
+    Set best major to major
+    Set best minor to minor
+    Set best patch to patch
+    Set found to true
+End repeat
+If found
+    Say "Selected " followed by best major followed by "." followed by best minor followed by "." followed by best patch
+Otherwise
+    Say "No compatible version"
+End if

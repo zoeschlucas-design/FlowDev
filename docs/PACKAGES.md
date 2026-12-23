@@ -39,3 +39,9 @@ Limits include 64 KiB per manifest, 8 MiB per source, 16 MiB per lock, 128 packa
 Transfer trusted copies of Flow.pkg and Flow.lock, preserving exact bytes. In a fresh directory run `flowpkg install --from-lock`, then `flowpkg verify`. Restore validates the lock version, ordering, UTF-8 lengths, root manifest bytes, constraints, graph reachability and cycles before creating flow-vendor. No packages directory is needed. This mode trusts the embedded source. Only use lockfiles you trust. For independent comparison to a local source store, retain `install --locked`.
 
 Verify compares each expected main.flow to its pinned bytes without changing any files. It does not authenticate the lock or inspect unrelated files. Neither mode replaces an existing flow-vendor directory.
+
+## Check a candidate set in Flow
+
+Run `flow tools/select-version.flow` from the SDK directory. Answer true for caret compatibility or false for an exact pin. Enter the three required version components separately, then the candidate count and each candidate's three components. Candidates may arrive in any order. The last line reports the highest match or no compatible version. For example, true with 0.2.3 selects 0.2.4 over 0.3.0. Use one integer per line, each in the range 0 through 4294967295, with up to 256 candidates.
+
+This independent Flow implementation answers a single dependency question without filesystem access. FlowPkg still owns manifest parsing, transitive resolution, backtracking and lockfile installation.
